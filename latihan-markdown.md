@@ -41,7 +41,9 @@ Bagian Non-Akademik terdiri atas:
 
 ## Sebuah tautan
 
-Kunjungi https://github.com/rahmuldam/rahmuldam.github.io.
+Kunjungi [repository situs rahmuldam](https://github.com/rahmuldam/rahmuldam.github.io).
+
+## Blok kode
 
 ## Blok kode
 
@@ -50,3 +52,4 @@ Pesan perangkat lunak dapat ditampilkan sebagai berikut:
 ```text
 Analisis dihentikan karena peneliti terlalu berharap.
 Estimasi parameter gagal mencapai konvergensi.
+```
