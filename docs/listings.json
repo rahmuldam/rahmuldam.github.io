@@ -1,0 +1,28 @@
+[
+  {
+    "listing": "/penelitian/index.html",
+    "items": [
+      "/posts/ketika-indikator-yang-dibuang-ternyata-masih-berguna/index.html"
+    ]
+  },
+  {
+    "listing": "/index.html",
+    "items": [
+      "/posts/ketika-indikator-yang-dibuang-ternyata-masih-berguna/index.html",
+      "/posts/status-penelitian-berlangsung/index.html",
+      "/posts/uji-integrasi-r-dan-quarto/index.html"
+    ]
+  },
+  {
+    "listing": "/cerita/index.html",
+    "items": [
+      "/posts/status-penelitian-berlangsung/index.html"
+    ]
+  },
+  {
+    "listing": "/catatan/index.html",
+    "items": [
+      "/posts/uji-integrasi-r-dan-quarto/index.html"
+    ]
+  }
+]

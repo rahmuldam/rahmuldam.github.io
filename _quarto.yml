@@ -1,0 +1,58 @@
+project:
+  type: website
+  output-dir: docs
+  resources:
+    - "images/**"
+
+website:
+  title: "rahmuldam"
+  site-url: "https://rahmuldam.github.io"
+  description: "Catatan tentang suka duka dan angka"
+
+  navbar:
+    background: primary
+    foreground: light
+
+    left:
+      - text: "Beranda"
+        href: index.qmd
+
+      - text: "Tentang Saya"
+        href: about.qmd
+
+      - text: "Akademik"
+        menu:
+          - text: "Kelas"
+            href: kelas/index.qmd
+          - text: "Penelitian"
+            href: penelitian/index.qmd
+          - text: "Catatan"
+            href: catatan/index.qmd
+
+      - text: "Non-Akademik"
+        menu:
+          - text: "Esai"
+            href: esai/index.qmd
+          - text: "Cerita"
+            href: cerita/index.qmd
+          - text: "Puisi"
+            href: puisi/index.qmd
+
+    tools:
+      - icon: github
+        href: https://github.com/rahmuldam
+        aria-label: "GitHub rahmuldam"
+
+    search: true
+
+  page-footer:
+    left: "rahmuldam"
+    right: "Catatan tentang suka duka dan angka"
+
+format:
+  html:
+    theme: litera
+    css: styles.css
+    toc: true
+
+editor: visual

@@ -1,0 +1,153 @@
+---
+title: "Uji Integrasi R dan Quarto"
+subtitle: "Dari kode menuju tabel, grafik, dan cerita tentang data."
+author: "rahmuldam"
+date: "2026-07-29"
+categories:
+  - Catatan
+keywords:
+  - R
+  - Quarto
+  - analisis data
+  - reproducible research
+description: "Sebuah percobaan sederhana untuk memastikan bahwa kode R, tabel, dan grafik dapat dijalankan serta ditampilkan melalui Quarto."
+toc: true
+toc-title: "Isi tulisan"
+title-block-banner: false
+code-fold: true
+code-summary: "Tampilkan kode R"
+code-tools: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+Tulisan ini merupakan pengujian kecil untuk memastikan bahwa **R**, **Knitr**, dan **Quarto** dapat bekerja bersama di situs rahmuldam.
+
+Data yang digunakan adalah `iris`, sebuah dataset bawaan R. Karena data tersebut sudah tersedia bersama instalasi R, pengujian ini tidak memerlukan berkas eksternal maupun pemasangan paket tambahan.
+
+## Mengenal data
+
+Dataset `iris` berisi pengukuran panjang dan lebar sepal serta petal dari tiga kelompok bunga. Pada bagian pertama, R diminta menampilkan ukuran data dan beberapa baris awal.
+
+```{r}
+#| label: melihat-data
+#| code-summary: "Tampilkan kode untuk melihat data"
+
+dim(iris)
+head(iris)
+```
+
+Data tersebut terdiri atas:
+
+```{r}
+#| label: ringkasan-jumlah
+#| echo: false
+#| results: asis
+
+jumlah_baris <- nrow(iris)
+jumlah_variabel <- ncol(iris)
+jumlah_kelompok <- length(unique(iris$Species))
+
+cat(
+  jumlah_baris,
+  "pengamatan,",
+  jumlah_variabel,
+  "variabel, dan",
+  jumlah_kelompok,
+  "kelompok."
+)
+```
+
+## Ringkasan deskriptif
+
+Berikut adalah rerata panjang sepal, lebar sepal, panjang petal, dan lebar petal pada setiap kelompok.
+
+```{r}
+#| label: tabel-deskriptif
+#| code-summary: "Tampilkan kode tabel deskriptif"
+
+ringkasan <- aggregate(
+  iris[, 1:4],
+  by = list(Kelompok = iris$Species),
+  FUN = mean
+)
+
+ringkasan[, 2:5] <- round(ringkasan[, 2:5], 2)
+
+knitr::kable(
+  ringkasan,
+  caption = "Rerata pengukuran pada setiap kelompok",
+  col.names = c(
+    "Kelompok",
+    "Panjang sepal",
+    "Lebar sepal",
+    "Panjang petal",
+    "Lebar petal"
+  )
+)
+```
+
+Tabel tersebut tidak diketik secara manual. R menghitung seluruh rerata, membulatkan hasilnya menjadi dua angka desimal, lalu Quarto mengubahnya menjadi tabel HTML.
+
+## Visualisasi data
+
+Grafik berikut memperlihatkan hubungan antara panjang sepal dan panjang petal.
+
+```{r}
+#| label: grafik-sepal-petal
+#| code-summary: "Tampilkan kode grafik"
+#| fig-cap: "Hubungan antara panjang sepal dan panjang petal."
+#| fig-alt: "Diagram pencar panjang sepal dan panjang petal untuk tiga kelompok iris."
+#| fig-width: 8
+#| fig-height: 5
+
+warna <- c(
+  setosa = "#4582ec",
+  versicolor = "#f0ad4e",
+  virginica = "#d9534f"
+)
+
+plot(
+  iris$Sepal.Length,
+  iris$Petal.Length,
+  col = warna[iris$Species],
+  pch = 19,
+  xlab = "Panjang sepal",
+  ylab = "Panjang petal",
+  main = "Panjang Sepal dan Petal"
+)
+
+legend(
+  "topleft",
+  legend = names(warna),
+  col = warna,
+  pch = 19,
+  bty = "n"
+)
+```
+
+Grafik menunjukkan bahwa kelompok-kelompok dalam data mempunyai pola pengukuran yang berbeda. Dalam penelitian sesungguhnya, visualisasi semacam ini dapat membantu peneliti mengenali pola sebelum menjalankan analisis yang lebih kompleks.
+
+## Informasi komputasi
+
+Agar analisis dapat diperiksa dan direproduksi, versi R dan lingkungan komputasi dapat dicatat.
+
+```{r}
+#| label: informasi-sesi
+#| code-summary: "Tampilkan informasi sesi"
+#| output: false
+
+sessionInfo()
+```
+
+Informasi sesi sengaja tidak ditampilkan pada halaman, tetapi kodenya tetap tersimpan dalam sumber dokumen.
+
+## Catatan akhir
+
+Percobaan ini memperlihatkan satu alur kerja yang penting:
+
+> **Narasi, kode, tabel, grafik, dan dokumentasi analisis dapat disimpan dalam satu berkas `.qmd`.**
+
+Ketika data atau kode berubah, tabel dan grafik dapat dibuat ulang dari sumber yang sama. Inilah salah satu prinsip dasar penelitian yang dapat direproduksi.

@@ -1,0 +1,19 @@
+---
+title: "Cerita"
+description: "Beberapa hal lebih leluasa dibicarakan melalui tokoh, peristiwa, dan dunia yang mungkin hanya pernah ada dalam cerita."
+
+listing:
+  contents:
+    - "../posts/*/index.qmd"
+  type: default
+  sort: "date desc"
+  include:
+    categories:
+      - Cerita
+  categories: false
+  sort-ui: false
+  filter-ui: false
+
+page-layout: full
+title-block-banner: false
+---

@@ -1,0 +1,10 @@
+_site/
+.quarto/
+posts-demo/
+static/
+_quarto.yml.backup
+.Rhistory
+.RData
+.Rproj.user/
+/.quarto/
+**/*.quarto_ipynb

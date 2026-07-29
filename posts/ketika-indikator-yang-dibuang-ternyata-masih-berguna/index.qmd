@@ -1,0 +1,44 @@
+---
+title: "Ketika Indikator yang Dibuang Ternyata Masih Berguna"
+author: "rahmuldam"
+date: "2026-07-29"
+categories:
+  - Penelitian
+keywords:
+  - rasch model
+  - psikometri
+  - perilaku ramah lingkungan
+  - pengukuran
+  - psikologi lingkungan
+description: "Sebuah indikator perilaku ramah lingkungan pernah dikeluarkan dari suatu alat ukur. Namun, model Rasch menawarkan pembacaan berbeda."
+toc: false
+title-block-banner: false
+---
+
+Kerusakan bumi tidak hanya berbicara tentang teknologi yang belum cukup maju atau kebijakan yang belum bekerja sebagaimana mestinya. Di dalamnya juga terdapat perilaku manusia, lengkap dengan kebiasaan, pertimbangan, dan ketidakpeduliannya. Untuk memahami semua itu, kita memerlukan pengukuran. Masalahnya, perilaku manusia tidak dapat diukur semudah suhu ruangan kerja presiden.
+
+Penelitian ini berangkat dari keyakinan bahwa pengukuran yang tepat merupakan salah satu fondasi untuk mendengarkan bisikan pilu dari alam melalui perilaku manusia. Model Rasch digunakan untuk mengevaluasi kembali Skala Perilaku Ramah Lingkungan versi bahasa Indonesia agar angka yang dihasilkan tidak berhenti sebagai skor, tetapi memberikan ukuran yang lebih bermakna.
+
+Salah satu temuan menarik berkaitan dengan kebiasaan memilah sampah yang dapat didaur ulang. Dalam penelitian sebelumnya, indikator ini dikeluarkan dari skala karena dianggap kurang relevan. Perilaku tersebut memang jarang ditemukan, terutama ketika fasilitas daur ulang belum tersedia secara memadai. Namun, model Rasch menawarkan pembacaan yang berbeda. Indikator ini tidak perlu disingkirkan.
+
+Memilah sampah jarang dilakukan justru karena menuntut kepedulian yang lebih kuat. Dalam hierarki perilaku ramah lingkungan, kebiasaan tersebut dapat menjadi salah satu perilaku yang relatif sulit dilakukan. Semakin kuat kecenderungan seseorang untuk berperilaku ramah lingkungan, semakin besar pula peluangnya untuk memilah sampah secara konsisten.
+
+> Di sinilah pengukuran perlu diperiksa kembali. Barangkali yang bermasalah bukan perilakunya, melainkan cara kita membaca data. Sebab, metode analisis tidak hanya menghasilkan angka, tetapi juga cerita yang bertaut padanya.
+
+* * *
+
+**Artikel**
+
+*Evaluation of an Environmentally Friendly Behavior Scale among Indonesian University Students Using the Rasch Model*
+
+**Publikasi**
+
+*Acta Psychologica*, Volume 257
+
+**Tahun**
+
+2025
+
+**DOI**
+
+[10.1016/j.actpsy.2025.105087](https://doi.org/10.1016/j.actpsy.2025.105087)
