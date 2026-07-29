@@ -51,3 +51,7 @@ Pesan perangkat lunak dapat ditampilkan sebagai berikut:
 Analisis dihentikan karena peneliti terlalu berharap.
 Estimasi parameter gagal mencapai konvergensi.
 ```
+
+## Perubahan dari Laptop
+
+Perubahan ini dibuat melalui folder lokal dan diterbitkan menggunakan GitHub Desktop.
