@@ -45,8 +45,6 @@ Kunjungi [repository situs rahmuldam](https://github.com/rahmuldam/rahmuldam.git
 
 ## Blok kode
 
-## Blok kode
-
 Pesan perangkat lunak dapat ditampilkan sebagai berikut:
 
 ```text
