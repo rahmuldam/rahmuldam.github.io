@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>Catatan tentang suka duka dan angka – rahmuldam</title>
+<title>Rahmad Muliadi Damanik – rahmuldam</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -47,7 +47,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-5e307bba0445f4ae507a51c13ba17fcd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-e5f91ad3aecf1eb9d35c53ff38ad6c57.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -78,20 +78,20 @@ ul.task-list li input[type="checkbox"] {
 <script>
 
   window.document.addEventListener("DOMContentLoaded", function (_event) {
-    const listingTargetEl = window.document.querySelector('#listing-listing .list');
+    const listingTargetEl = window.document.querySelector('#listing-tulisan-terbaru .list');
     if (!listingTargetEl) {
       // No listing discovered, do not attach.
       return; 
     }
 
     const options = {
-      valueNames: ['listing-date','listing-title','listing-author','listing-subtitle','listing-image','listing-description','listing-categories',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-file-modified-sort'] }],
+      valueNames: ['listing-image','listing-title','listing-description',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-date-sort'] },{ data: ['listing-file-modified-sort'] }],
       
-      searchColumns: ["listing-date","listing-title","listing-author","listing-subtitle","listing-image","listing-description","listing-categories"],
+      searchColumns: ["listing-title","listing-author","listing-date","listing-image","listing-description"],
     };
 
     window['quarto-listings'] = window['quarto-listings'] || {};
-    window['quarto-listings']['listing-listing'] = new List('listing-listing', options);
+    window['quarto-listings']['listing-tulisan-terbaru'] = new List('listing-tulisan-terbaru', options);
 
     if (window['quarto-listing-loaded']) {
       window['quarto-listing-loaded']();
@@ -138,7 +138,7 @@ window.Quarto = {
 <link rel="stylesheet" href="styles.css">
 </head>
 
-<body class="nav-fixed quarto-light">
+<body class="nav-fixed selasar quarto-light">
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -157,17 +157,13 @@ window.Quarto = {
             <ul class="navbar-nav navbar-nav-scroll me-auto">
   <li class="nav-item">
     <a class="nav-link active" href="./index.html" aria-current="page"> 
-<span class="menu-text">Beranda</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./about.html"> 
-<span class="menu-text">Tentang Saya</span></a>
+<span class="menu-text">Selasar</span></a>
   </li>  
   <li class="nav-item dropdown ">
-    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-akademik" role="link" data-bs-toggle="dropdown" aria-expanded="false">
- <span class="menu-text">Akademik</span>
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-sains" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Sains</span>
     </a>
-    <ul class="dropdown-menu" aria-labelledby="nav-menu-akademik">    
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-sains">    
         <li>
     <a class="dropdown-item" href="./kelas/index.html">
  <span class="dropdown-text">Kelas</span></a>
@@ -183,10 +179,10 @@ window.Quarto = {
     </ul>
   </li>
   <li class="nav-item dropdown ">
-    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-non-akademik" role="link" data-bs-toggle="dropdown" aria-expanded="false">
- <span class="menu-text">Non-Akademik</span>
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-sastra" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Sastra</span>
     </a>
-    <ul class="dropdown-menu" aria-labelledby="nav-menu-non-akademik">    
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-sastra">    
         <li>
     <a class="dropdown-item" href="./esai/index.html">
  <span class="dropdown-text">Esai</span></a>
@@ -201,6 +197,10 @@ window.Quarto = {
   </li>  
     </ul>
   </li>
+  <li class="nav-item">
+    <a class="nav-link" href="./about.html"> 
+<span class="menu-text">Sosok</span></a>
+  </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
@@ -213,20 +213,18 @@ window.Quarto = {
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-full page-navbar">
 <!-- sidebar -->
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
-        
-    <h5 class="quarto-listing-category-title">Categories</h5><div class="quarto-listing-category category-default"><div class="category" data-category="">All <span class="quarto-category-count">(3)</span></div><div class="category" data-category="Q2F0YXRhbg==">Catatan <span class="quarto-category-count">(1)</span></div><div class="category" data-category="Q2VyaXRh">Cerita <span class="quarto-category-count">(1)</span></div><div class="category" data-category="UGVuZWxpdGlhbg==">Penelitian <span class="quarto-category-count">(1)</span></div></div></div>
+    
 <!-- main -->
-<main class="content column-page-left" id="quarto-document-content">
+<main class="content column-page" id="quarto-document-content">
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Catatan tentang suka duka dan angka</h1>
+<h1 class="title">Rahmad Muliadi Damanik</h1>
 </div>
 
 
 
-<div class="quarto-title-meta column-page-left">
+<div class="quarto-title-meta column-page">
 
     
   
@@ -238,114 +236,83 @@ window.Quarto = {
 </header>
 
 
-
-
-
-
-<div class="quarto-listing quarto-listing-container-default" id="listing-listing">
-<div class="list quarto-listing-default">
-<div class="quarto-post image-right" data-index="0" data-categories="UGVuZWxpdGlhbg==" data-listing-date-sort="1785258000000" data-listing-file-modified-sort="1785320543800" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="2" data-listing-word-count-sort="237">
-<div class="thumbnail"><a href="./posts/ketika-indikator-yang-dibuang-ternyata-masih-berguna/index.html" class="no-external">
-
-<div class="listing-item-img-placeholder card-img-top" >&nbsp;</div>
-
-</a></div>
-<div class="body">
-<h3 class="no-anchor listing-title">
-<a href="./posts/ketika-indikator-yang-dibuang-ternyata-masih-berguna/index.html" class="no-external">Ketika Indikator yang Dibuang Ternyata Masih Berguna</a>
-</h3>
-<div class="listing-subtitle">
-<a href="./posts/ketika-indikator-yang-dibuang-ternyata-masih-berguna/index.html" class="no-external"></a>
+<div class="selasar-profile">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="./images/profile.jpg" class="selasar-profile-image img-fluid figure-img"></p>
+<figcaption>Foto profil Rahmad Muliadi Damanik</figcaption>
+</figure>
 </div>
-<div class="listing-categories">
-
-<div class="listing-category" onclick="window.quartoListingCategory('UGVuZWxpdGlhbg=='); return false;">Penelitian</div>
+<h1 class="selasar-name">
+Rahmad Muliadi Damanik
+</h1>
+<div class="selasar-socials" aria-label="Profil dan media sosial">
 
 </div>
-<div class="delink listing-description"><a href="./posts/ketika-indikator-yang-dibuang-ternyata-masih-berguna/index.html" class="no-external">
+<p class="selasar-description">
+Beberapa tulisan di sini tumbuh untuk <a href="https://psikologi.unpad.ac.id/" target="_blank" rel="noopener noreferrer">belajar dan mengajar</a> dalam rangka mencerdaskan kehidupan bangsa. Beberapa lainnya hadir untuk berbiak dan menolak patuh pada metodologi penelitian. Selamat datang di taman digital saya.
+</p>
+</div>
+<div class="section-heading">
+<h2 class="anchored">
+Tulisan terbaru
+</h2>
+<p><span aria-hidden="true"></span></p>
+</div>
+
+
+
+
+<div class="quarto-listing quarto-listing-container-grid" id="listing-tulisan-terbaru">
+<div class="list grid quarto-listing-cols-4">
+<div class="g-col-1" data-index="0" data-categories="UGVuZWxpdGlhbg==" data-listing-date-sort="1785258000000" data-listing-file-modified-sort="1785320543800" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="2" data-listing-word-count-sort="237">
+<a href="./posts/ketika-indikator-yang-dibuang-ternyata-masih-berguna/index.html" class="quarto-grid-link">
+<div class="quarto-grid-item card h-100 card-left">
+<div class="listing-item-img-placeholder card-img-top" style="height: 150px;">&nbsp;</div>
+<div class="card-body post-contents">
+<h5 class="no-anchor card-title listing-title">
+Ketika Indikator yang Dibuang Ternyata Masih Berguna
+</h5>
+<div class="card-text listing-description delink">
 <p>Sebuah indikator perilaku ramah lingkungan pernah dikeluarkan dari suatu alat ukur. Namun, model Rasch menawarkan pembacaan berbeda.</p>
-</a></div>
-</div>
-<div class="metadata">
-<a href="./posts/ketika-indikator-yang-dibuang-ternyata-masih-berguna/index.html" class="no-external">
-<div class="listing-date">
-Jul 29, 2026
-</div>
-<div class="listing-author">
-rahmuldam
-</div>
-</a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="1" data-categories="Q2VyaXRh" data-listing-date-sort="1785258000000" data-listing-file-modified-sort="1785319636655" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="9" data-listing-word-count-sort="1669">
-<div class="thumbnail"><a href="./posts/status-penelitian-berlangsung/index.html" class="no-external">
-
-<img loading="lazy" src="./images/status-penelitian-berlangsung.jpg" class="thumbnail-image" alt="Ruang penelitian dengan laptop, papan tulis, dan suasana kampus">
-
-</a></div>
-<div class="body">
-<h3 class="no-anchor listing-title">
-<a href="./posts/status-penelitian-berlangsung/index.html" class="no-external">Status Penelitian: Berlangsung</a>
-</h3>
-<div class="listing-subtitle">
-<a href="./posts/status-penelitian-berlangsung/index.html" class="no-external">Sebuah cerita tentang penelitian, perasaan, dan beberapa hal yang menolak mencapai konvergensi.</a>
+</div></a>
 </div>
-<div class="listing-categories">
-
-<div class="listing-category" onclick="window.quartoListingCategory('Q2VyaXRh'); return false;">Cerita</div>
-
-</div>
-<div class="delink listing-description"><a href="./posts/status-penelitian-berlangsung/index.html" class="no-external">
+<div class="g-col-1" data-index="1" data-categories="Q2VyaXRh" data-listing-date-sort="1785258000000" data-listing-file-modified-sort="1785319636655" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="9" data-listing-word-count-sort="1669">
+<a href="./posts/status-penelitian-berlangsung/index.html" class="quarto-grid-link">
+<div class="quarto-grid-item card h-100 card-left">
+<p class="card-img-top">
+<img loading="lazy" src="./images/status-penelitian-berlangsung.jpg" class="thumbnail-image card-img" style="height: 150px;" alt="Ruang penelitian dengan laptop, papan tulis, dan suasana kampus">
+</p>
+<div class="card-body post-contents">
+<h5 class="no-anchor card-title listing-title">
+Status Penelitian: Berlangsung
+</h5>
+<div class="card-text listing-description delink">
 <p>Ketika seorang asisten peneliti mulai tersenyum sendiri saat membersihkan data, sebuah pusat kajian membentuk tim khusus untuk menemukan variabel yang bertanggung jawab.</p>
-</a></div>
-</div>
-<div class="metadata">
-<a href="./posts/status-penelitian-berlangsung/index.html" class="no-external">
-<div class="listing-date">
-Jul 29, 2026
-</div>
-<div class="listing-author">
-rahmuldam
-</div>
-</a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="2" data-categories="Q2F0YXRhbg==" data-listing-date-sort="1785258000000" data-listing-file-modified-sort="1785320934503" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="3" data-listing-word-count-sort="418">
-<div class="thumbnail"><a href="./posts/uji-integrasi-r-dan-quarto/index.html" class="no-external">
-
-<p class="card-img-top"><img loading='lazy' src="posts\uji-integrasi-r-dan-quarto\index_files\figure-html\grafik-sepal-petal-1.png" alt="Diagram pencar panjang sepal dan panjang petal untuk tiga kelompok iris."  class="thumbnail-image card-img"/></p>
-
-</a></div>
-<div class="body">
-<h3 class="no-anchor listing-title">
-<a href="./posts/uji-integrasi-r-dan-quarto/index.html" class="no-external">Uji Integrasi R dan Quarto</a>
-</h3>
-<div class="listing-subtitle">
-<a href="./posts/uji-integrasi-r-dan-quarto/index.html" class="no-external">Dari kode menuju tabel, grafik, dan cerita tentang data.</a>
+</div></a>
 </div>
-<div class="listing-categories">
-
-<div class="listing-category" onclick="window.quartoListingCategory('Q2F0YXRhbg=='); return false;">Catatan</div>
-
-</div>
-<div class="delink listing-description"><a href="./posts/uji-integrasi-r-dan-quarto/index.html" class="no-external">
+<div class="g-col-1" data-index="2" data-categories="Q2F0YXRhbg==" data-listing-date-sort="1785258000000" data-listing-file-modified-sort="1785320934503" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="3" data-listing-word-count-sort="418">
+<a href="./posts/uji-integrasi-r-dan-quarto/index.html" class="quarto-grid-link">
+<div class="quarto-grid-item card h-100 card-left">
+<p class="card-img-top"><img loading='lazy' src="posts\uji-integrasi-r-dan-quarto\index_files\figure-html\grafik-sepal-petal-1.png" alt="Diagram pencar panjang sepal dan panjang petal untuk tiga kelompok iris." style="height: 150px;"  class="thumbnail-image card-img"/></p>
+<div class="card-body post-contents">
+<h5 class="no-anchor card-title listing-title">
+Uji Integrasi R dan Quarto
+</h5>
+<div class="card-text listing-description delink">
 <p>Sebuah percobaan sederhana untuk memastikan bahwa kode R, tabel, dan grafik dapat dijalankan serta ditampilkan melalui Quarto.</p>
-</a></div>
 </div>
-<div class="metadata">
-<a href="./posts/uji-integrasi-r-dan-quarto/index.html" class="no-external">
-<div class="listing-date">
-Jul 29, 2026
 </div>
-<div class="listing-author">
-rahmuldam
-</div>
-</a>
-</div>
+</div></a>
 </div>
 </div>
 <div class="listing-no-matching d-none">No matching items</div>
 </div></main> <!-- /main -->
+
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     const icon = "";
@@ -750,7 +717,7 @@ rahmuldam
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>rahmuldam</p>
+<p>© 2026 rahmuldam</p>
 </div>   
     <div class="nav-footer-center">
       &nbsp;

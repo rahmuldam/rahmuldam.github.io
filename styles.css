@@ -1,33 +1,405 @@
-/* Keluaran otomatis perangkat lunak */
-.computer-output {
-  margin: 1rem 0 1.25rem;
+/* =========================================================
+   SELASAR
+   ========================================================= */
+
+body.selasar {
+  --surface-page: #ffffff;
+  --surface-card: #ffffff;
+  --surface-soft: #f7f8fa;
+  --text-main: #20242a;
+  --text-muted: #68707c;
+  --border-soft: #e5e8ec;
+  --shadow-card: 0 8px 24px rgba(31, 42, 55, 0.07);
+  --accent-color: #4582ec;
 }
 
-.computer-output pre {
-  margin: 0;
-  padding: 0.5rem 0.85rem;
-  line-height: 1.15;
-  background-color: #f8f9fa !important;
-  border: 1px solid #dee2e6;
-  border-left: 4px solid #dc3545;
-  border-radius: 0.25rem;
+/* Judul utama */
+body.selasar .quarto-title {
+  text-align: center;
 }
 
-.computer-output pre code {
+body.selasar .quarto-title h1 {
+  margin: 1.1rem auto 1rem;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: clamp(2.1rem, 4vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  color: var(--text-main);
+}
+
+/* Area profil */
+.selasar-profile {
+  max-width: 860px;
+  margin: 0 auto 4rem;
+  text-align: center;
+}
+
+.selasar-profile-image {
   display: block;
-  padding: 0;
-  line-height: 1.15;
-  color: #343a40 !important;
-  background-color: transparent !important;
-}
-
-/* Gambar unggulan tulisan Cerita */
-.featured-story-image {
-  display: block;
-  width: 100%;
-  max-height: 460px;
-  margin: 0.5rem auto 2rem;
+  width: 156px;
+  height: 156px;
+  margin: 0 auto 1.25rem;
   object-fit: cover;
   object-position: center;
-  border-radius: 0.3rem;
+  border-radius: 50%;
+  background-color: var(--accent-color);
+  box-shadow: 0 0 0 10px color-mix(
+    in srgb,
+    var(--accent-color) 16%,
+    transparent
+  );
+}
+
+/* Deskripsi utama */
+.selasar-description {
+  max-width: 820px;
+  margin: 1.5rem auto 0;
+  font-size: clamp(1.05rem, 1.5vw, 1.22rem);
+  font-weight: 400;
+  line-height: 1.85;
+  color: var(--text-muted);
+}
+
+.selasar-description a {
+  color: var(--accent-color);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.selasar-description a:hover,
+.selasar-description a:focus {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* Judul bagian dengan garis */
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin: 0 0 1.75rem;
+}
+
+.section-heading h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--text-main);
+}
+
+.section-heading span {
+  display: block;
+  flex: 1;
+  height: 1px;
+  background-color: var(--border-soft);
+}
+
+/* Kartu tulisan */
+body.selasar .quarto-grid-item {
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+body.selasar .quarto-grid-item:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(
+    in srgb,
+    var(--accent-color) 35%,
+    var(--border-soft)
+  );
+  box-shadow: 0 12px 30px rgba(31, 42, 55, 0.11);
+}
+
+body.selasar .quarto-grid-item img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center;
+}
+
+body.selasar .listing-title {
+  color: var(--accent-color);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+body.selasar .listing-description {
+  color: var(--text-muted);
+  line-height: 1.65;
+}
+
+/* Ruang sebelum footer */
+body.selasar main {
+  padding-bottom: 6rem;
+}
+
+/* Tablet */
+@media (max-width: 1199px) {
+  body.selasar .quarto-listing-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Ponsel */
+@media (max-width: 767px) {
+  body.selasar .quarto-title h1 {
+    font-size: 2.15rem;
+  }
+
+  .selasar-profile {
+    margin-bottom: 3rem;
+  }
+
+  .selasar-profile-image {
+    width: 128px;
+    height: 128px;
+  }
+
+  .selasar-description {
+    text-align: left;
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  body.selasar .quarto-listing-cols-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .section-heading {
+    gap: 0.9rem;
+  }
+}
+
+/* =========================================================
+   WARNA AKSEN DAN MODE TERANG-GELAP
+   ========================================================= */
+
+:root {
+  --accent-color: #4582ec;
+  --surface-page: #ffffff;
+  --surface-card: #ffffff;
+  --surface-soft: #f7f8fa;
+  --text-main: #20242a;
+  --text-muted: #68707c;
+  --border-soft: #e5e8ec;
+  --shadow-card: 0 8px 24px rgba(31, 42, 55, 0.07);
+
+  color-scheme: light;
+}
+
+html[data-rahmuldam-theme="dark"] {
+  --surface-page: #15171a;
+  --surface-card: #1e2125;
+  --surface-soft: #24282d;
+  --text-main: #f1f3f5;
+  --text-muted: #b4bac2;
+  --border-soft: #343940;
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.25);
+
+  color-scheme: dark;
+}
+
+html,
+body,
+.navbar,
+.quarto-title,
+.quarto-grid-item,
+.card,
+.page-footer,
+input,
+button {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+body {
+  background-color: var(--surface-page);
+  color: var(--text-main);
+}
+
+html[data-rahmuldam-theme="dark"] .navbar,
+html[data-rahmuldam-theme="dark"] .navbar-container,
+html[data-rahmuldam-theme="dark"] .page-footer {
+  background-color: var(--surface-page) !important;
+  color: var(--text-main);
+  border-color: var(--border-soft);
+}
+
+html[data-rahmuldam-theme="dark"] .navbar-title,
+html[data-rahmuldam-theme="dark"] .navbar-brand,
+html[data-rahmuldam-theme="dark"] .navbar-nav .nav-link,
+html[data-rahmuldam-theme="dark"] .quarto-navbar-tools a {
+  color: var(--text-main) !important;
+}
+
+html[data-rahmuldam-theme="dark"] .dropdown-menu {
+  background-color: var(--surface-card);
+  border-color: var(--border-soft);
+}
+
+html[data-rahmuldam-theme="dark"] .dropdown-item {
+  color: var(--text-main);
+}
+
+html[data-rahmuldam-theme="dark"] .dropdown-item:hover,
+html[data-rahmuldam-theme="dark"] .dropdown-item:focus {
+  background-color: var(--surface-soft);
+}
+
+a,
+.navbar-nav .nav-link.active,
+.navbar-nav .nav-link:hover,
+.selasar-description a,
+.listing-title {
+  color: var(--accent-color);
+}
+
+.rahmuldam-theme-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-right: 0.75rem;
+}
+
+.rahmuldam-accent-picker,
+.rahmuldam-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.rahmuldam-accent-picker {
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid var(--surface-page);
+  border-radius: 50%;
+  background-color: var(--accent-color);
+  box-shadow: 0 0 0 1px var(--border-soft);
+}
+
+.rahmuldam-theme-toggle {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.rahmuldam-accent-picker:hover,
+.rahmuldam-accent-picker:focus-visible {
+  transform: scale(1.12);
+}
+
+.rahmuldam-theme-toggle:hover,
+.rahmuldam-theme-toggle:focus-visible {
+  color: var(--accent-color);
+}
+
+.rahmuldam-accent-picker:focus-visible,
+.rahmuldam-theme-toggle:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 3px;
+}
+
+/* Mode gelap untuk kartu Selasar */
+html[data-rahmuldam-theme="dark"] body.selasar .quarto-grid-item {
+  background-color: var(--surface-card);
+  border-color: var(--border-soft);
+  box-shadow: var(--shadow-card);
+}
+
+html[data-rahmuldam-theme="dark"] body.selasar .quarto-title h1,
+html[data-rahmuldam-theme="dark"] body.selasar .section-heading h2 {
+  color: var(--text-main);
+}
+
+html[data-rahmuldam-theme="dark"] body.selasar .listing-description {
+  color: var(--text-muted);
+}
+
+.rahmuldam-theme-controls-fixed {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1100;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background-color: var(--surface-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  .navbar,
+  .quarto-title,
+  .quarto-grid-item,
+  .card,
+  .page-footer,
+  input,
+  button {
+    transition: none;
+  }
+}
+
+/* Sembunyikan blok judul otomatis hanya pada Selasar */
+body.selasar .quarto-title-block {
+  display: none;
+}
+
+/* Nama pada area profil Selasar */
+.selasar-name {
+  margin: 1.4rem auto 0.85rem;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: clamp(2.25rem, 4vw, 3.75rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.055em;
+  color: var(--text-main);
+  text-align: center;
+}
+
+/* Navbar minimal untuk rancangan Selasar */
+.navbar,
+.navbar-container {
+  background-color: var(--surface-page) !important;
+}
+
+.navbar {
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.navbar-title,
+.navbar-brand,
+.navbar-nav .nav-link,
+.quarto-navbar-tools .quarto-navigation-tool {
+  color: var(--text-main) !important;
+}
+
+.navbar-nav .nav-link.active {
+  color: var(--accent-color) !important;
+}
+
+.navbar-nav .nav-link:hover,
+.navbar-nav .nav-link:focus {
+  color: var(--accent-color) !important;
 }

@@ -1,14 +1,49 @@
 ---
-title: "Catatan tentang suka duka dan angka"
+title: "Rahmad Muliadi Damanik"
+body-classes: selasar
 
 listing:
+  id: tulisan-terbaru
   contents: posts
   sort: "date desc"
-  type: default
-  categories: true
+  type: grid
+  grid-columns: 4
+  categories: false
   sort-ui: false
   filter-ui: false
+  page-size: 4
+  fields:
+    - image
+    - title
+    - description
 
 page-layout: full
 title-block-banner: false
+toc: false
 ---
+
+<div class="selasar-profile">
+
+  ![Foto profil Rahmad Muliadi Damanik](/images/profile.jpg){.selasar-profile-image}
+
+  <h1 class="selasar-name">Rahmad Muliadi Damanik</h1>
+
+  <div class="selasar-socials" aria-label="Profil dan media sosial">
+  </div>
+
+  <p class="selasar-description">
+    Beberapa tulisan di sini tumbuh untuk
+    <a href="https://psikologi.unpad.ac.id/"
+       target="_blank"
+       rel="noopener noreferrer">belajar dan mengajar</a>
+    dalam rangka mencerdaskan kehidupan bangsa.
+    Beberapa lainnya hadir untuk berbiak dan menolak patuh pada metodologi penelitian.
+    Selamat datang di taman digital saya.
+  </p>
+
+</div>
+
+<div class="section-heading">
+  <h2>Tulisan terbaru</h2>
+  <span aria-hidden="true"></span>
+</div>

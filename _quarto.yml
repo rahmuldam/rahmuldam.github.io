@@ -3,6 +3,7 @@ project:
   output-dir: docs
   resources:
     - "images/**"
+    - "theme-controls.js"
 
 website:
   title: "rahmuldam"
@@ -10,17 +11,12 @@ website:
   description: "Catatan tentang suka duka dan angka"
 
   navbar:
-    background: primary
-    foreground: light
 
     left:
-      - text: "Beranda"
+      - text: "Selasar"
         href: index.qmd
 
-      - text: "Tentang Saya"
-        href: about.qmd
-
-      - text: "Akademik"
+      - text: "Sains"
         menu:
           - text: "Kelas"
             href: kelas/index.qmd
@@ -29,7 +25,7 @@ website:
           - text: "Catatan"
             href: catatan/index.qmd
 
-      - text: "Non-Akademik"
+      - text: "Sastra"
         menu:
           - text: "Esai"
             href: esai/index.qmd
@@ -37,6 +33,9 @@ website:
             href: cerita/index.qmd
           - text: "Puisi"
             href: puisi/index.qmd
+
+      - text: "Sosok"
+        href: about.qmd
 
     tools:
       - icon: github
@@ -46,13 +45,14 @@ website:
     search: true
 
   page-footer:
-    left: "rahmuldam"
+    left: "© 2026 rahmuldam"
     right: "Catatan tentang suka duka dan angka"
 
 format:
   html:
     theme: litera
     css: styles.css
+    include-after-body: theme-controls.html
     toc: true
 
 editor: visual

@@ -23,9 +23,9 @@
   {
     "objectID": "index.html",
     "href": "index.html",
-    "title": "Catatan tentang suka duka dan angka",
+    "title": "Rahmad Muliadi Damanik",
     "section": "",
-    "text": "Ketika Indikator yang Dibuang Ternyata Masih Berguna\n\n\n\n\n\n\nPenelitian\n\n\n\nSebuah indikator perilaku ramah lingkungan pernah dikeluarkan dari suatu alat ukur. Namun, model Rasch menawarkan pembacaan berbeda.\n\n\n\n\n\nJul 29, 2026\n\n\nrahmuldam\n\n\n\n\n\n\n\n\n\n\n\n\nStatus Penelitian: Berlangsung\n\n\nSebuah cerita tentang penelitian, perasaan, dan beberapa hal yang menolak mencapai konvergensi.\n\n\n\nCerita\n\n\n\nKetika seorang asisten peneliti mulai tersenyum sendiri saat membersihkan data, sebuah pusat kajian membentuk tim khusus untuk menemukan variabel yang bertanggung jawab.\n\n\n\n\n\nJul 29, 2026\n\n\nrahmuldam\n\n\n\n\n\n\n\n\n\n\n\n\nUji Integrasi R dan Quarto\n\n\nDari kode menuju tabel, grafik, dan cerita tentang data.\n\n\n\nCatatan\n\n\n\nSebuah percobaan sederhana untuk memastikan bahwa kode R, tabel, dan grafik dapat dijalankan serta ditampilkan melalui Quarto.\n\n\n\n\n\nJul 29, 2026\n\n\nrahmuldam\n\n\n\n\n\nNo matching items"
+    "text": "Foto profil Rahmad Muliadi Damanik\n\n\n\nRahmad Muliadi Damanik\n\n\n\n\n\nBeberapa tulisan di sini tumbuh untuk belajar dan mengajar dalam rangka mencerdaskan kehidupan bangsa. Beberapa lainnya hadir untuk berbiak dan menolak patuh pada metodologi penelitian. Selamat datang di taman digital saya.\n\n\n\n\nTulisan terbaru\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nKetika Indikator yang Dibuang Ternyata Masih Berguna\n\n\nSebuah indikator perilaku ramah lingkungan pernah dikeluarkan dari suatu alat ukur. Namun, model Rasch menawarkan pembacaan berbeda.\n\n\n\n\n\n\n\n\n\n\n\n\nStatus Penelitian: Berlangsung\n\n\nKetika seorang asisten peneliti mulai tersenyum sendiri saat membersihkan data, sebuah pusat kajian membentuk tim khusus untuk menemukan variabel yang bertanggung jawab.\n\n\n\n\n\n\n\n\n\n\nUji Integrasi R dan Quarto\n\n\nSebuah percobaan sederhana untuk memastikan bahwa kode R, tabel, dan grafik dapat dijalankan serta ditampilkan melalui Quarto.\n\n\n\n\n\nNo matching items"
   },
   {
     "objectID": "cerita/index.html",
@@ -110,5 +110,26 @@
     "title": "Uji Integrasi R dan Quarto",
     "section": "Catatan akhir",
     "text": "Catatan akhir\nPercobaan ini memperlihatkan satu alur kerja yang penting:\n\nNarasi, kode, tabel, grafik, dan dokumentasi analisis dapat disimpan dalam satu berkas .qmd.\n\nKetika data atau kode berubah, tabel dan grafik dapat dibuat ulang dari sumber yang sama. Inilah salah satu prinsip dasar penelitian yang dapat direproduksi."
+  },
+  {
+    "objectID": "index.html#akademik",
+    "href": "index.html#akademik",
+    "title": "Catatan tentang angka suka dan duka",
+    "section": "",
+    "text": "/kelas/Kelas · /penelitian/Penelitian · /catatan/Catatan"
+  },
+  {
+    "objectID": "index.html#non-akademik",
+    "href": "index.html#non-akademik",
+    "title": "Catatan tentang angka suka dan duka",
+    "section": "",
+    "text": "/esai/Esai · /cerita/Cerita · /puisi/Puisi"
+  },
+  {
+    "objectID": "index.html#tulisan-terbaru",
+    "href": "index.html#tulisan-terbaru",
+    "title": "Catatan tentang angka suka dan duka",
+    "section": "Tulisan Terbaru",
+    "text": "Tulisan Terbaru"
   }
 ]
