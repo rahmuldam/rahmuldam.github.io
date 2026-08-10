@@ -1,0 +1,917 @@
+/* =========================================================
+   GOOGLE FONTS
+   ========================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap');
+
+/* =========================================================
+   WARNA AKSEN DAN MODE TERANG-GELAP
+   ========================================================= */
+
+:root {
+  --accent-color: #4582ec;
+  --surface-page: #ffffff;
+  --surface-card: #ffffff;
+  --surface-soft: #f7f8fa;
+  --text-main: #20242a;
+  --text-muted: #68707c;
+  --border-soft: #e5e8ec;
+  --shadow-card: 0 8px 24px rgba(31, 42, 55, 0.07);
+
+  color-scheme: light;
+}
+
+html[data-rahmuldam-theme="dark"] {
+  --surface-page: #15171a;
+  --surface-card: #1e2125;
+  --surface-soft: #24282d;
+  --text-main: #f1f3f5;
+  --text-muted: #b4bac2;
+  --border-soft: #343940;
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.25);
+
+  color-scheme: dark;
+}
+
+html,
+body,
+.navbar,
+.quarto-title,
+.quarto-grid-item,
+.card,
+.page-footer,
+input,
+button {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+body {
+  background-color: var(--surface-page);
+  color: var(--text-main);
+}
+
+html[data-rahmuldam-theme="dark"] .navbar,
+html[data-rahmuldam-theme="dark"] .navbar-container,
+html[data-rahmuldam-theme="dark"] .page-footer {
+  background-color: var(--surface-page) !important;
+  color: var(--text-main);
+  border-color: var(--border-soft);
+}
+
+html[data-rahmuldam-theme="dark"] .navbar-title,
+html[data-rahmuldam-theme="dark"] .navbar-brand,
+html[data-rahmuldam-theme="dark"] .navbar-nav .nav-link,
+html[data-rahmuldam-theme="dark"] .quarto-navbar-tools a {
+  color: var(--text-main) !important;
+}
+
+html[data-rahmuldam-theme="dark"] .dropdown-menu {
+  background-color: var(--surface-card);
+  border-color: var(--border-soft);
+}
+
+html[data-rahmuldam-theme="dark"] .dropdown-item {
+  color: var(--text-main);
+}
+
+html[data-rahmuldam-theme="dark"] .dropdown-item:hover,
+html[data-rahmuldam-theme="dark"] .dropdown-item:focus {
+  background-color: var(--surface-soft);
+}
+
+a,
+.navbar-nav .nav-link.active,
+.navbar-nav .nav-link:hover,
+.selasar-description a,
+.listing-title {
+  color: var(--accent-color);
+}
+
+html[data-rahmuldam-theme="dark"] .navbar-nav .nav-link.active {
+  color: var(--accent-color) !important;
+}
+
+/* =========================================================
+   TOMBOL TEMA DAN AKSEN (THEME CONTROLS)
+   ========================================================= */
+
+.rahmuldam-theme-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: 0;
+  /* gap pada parent yang mengatur jarak ke search */
+}
+
+/* Seragamkan jarak semua item di navbar tools */
+.quarto-navbar-tools {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+}
+
+.rahmuldam-accent-picker,
+.rahmuldam-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.rahmuldam-accent-picker {
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid var(--surface-page);
+  border-radius: 50%;
+  background-color: var(--accent-color);
+  box-shadow: 0 0 0 1px var(--border-soft);
+}
+
+.rahmuldam-theme-toggle {
+  width: 1.6rem;
+  height: 1.6rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.rahmuldam-accent-picker:hover,
+.rahmuldam-accent-picker:focus-visible {
+  transform: scale(1.12);
+}
+
+.rahmuldam-theme-toggle:hover,
+.rahmuldam-theme-toggle:focus-visible {
+  color: var(--accent-color);
+}
+
+.rahmuldam-theme-controls-fixed {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1100;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background-color: var(--surface-card);
+}
+
+/* =========================================================
+   SELASAR (HALAMAN BERANDA)
+   ========================================================= */
+
+body.selasar main {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+  padding-left: 3.5rem !important;
+  padding-right: 3.5rem !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+/* Sembunyikan blok judul otomatis hanya pada Selasar */
+body.selasar .quarto-title-block,
+body.selasar .navbar-brand,
+body.selasar .navbar-title,
+body.selasar .navbar-brand-container {
+  display: none !important;
+}
+
+/* Navbar minimal untuk rancangan Selasar */
+.navbar,
+.navbar-container {
+  background-color: var(--surface-page) !important;
+}
+
+.navbar {
+  border-bottom: none !important;
+}
+
+.navbar-title,
+.navbar-brand,
+.navbar-brand-container {
+  display: none !important;
+}
+
+.navbar-nav .nav-link,
+.quarto-navbar-tools .quarto-navigation-tool {
+  color: var(--text-main) !important;
+}
+
+.navbar-nav .nav-link.active,
+.navbar-nav .nav-link:hover,
+.navbar-nav .nav-link:focus {
+  color: var(--accent-color) !important;
+}
+
+/* Judul utama */
+body.selasar .quarto-title {
+  text-align: center;
+}
+
+body.selasar .quarto-title h1 {
+  margin: 1.1rem auto 1rem;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: clamp(2.1rem, 4vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  color: var(--text-main);
+  display: none !important;
+  /* Hapus judul bawaan Quarto di Selasar */
+}
+
+/* Area profil */
+.selasar-profile {
+  max-width: 860px;
+  margin: 0 auto 0.6rem;
+  text-align: center;
+}
+
+.selasar-profile-image {
+  display: block;
+  width: 65px;
+  height: 65px;
+  margin: 0 auto 0.5rem;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 50% !important;
+  background-color: var(--surface-page);
+  box-shadow: 0 0 0 2px var(--accent-color);
+  transition: transform 300ms ease, box-shadow 300ms ease;
+}
+
+.selasar-profile-image:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 5px var(--accent-color);
+}
+
+/* Nama pada area profil Selasar */
+.selasar-name {
+  margin: 0 auto 0.15rem;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: clamp(1.4rem, 2.5vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  text-align: center;
+}
+
+/* Ikon Sosial Media Selasar */
+.selasar-socials {
+  margin: 0 auto 0.65rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.85rem;
+}
+
+.selasar-socials a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  color: var(--accent-color);
+  transition: transform 0.25s ease, color 0.25s ease, opacity 0.25s ease;
+  text-decoration: none !important;
+}
+
+.selasar-socials a:hover,
+.selasar-socials a:focus {
+  opacity: 0.8;
+  transform: translateY(-3px);
+}
+
+/* Deskripsi utama */
+.selasar-description {
+  max-width: 820px;
+  margin: 0 auto;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  font-size: clamp(0.85rem, 1vw, 0.92rem);
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+
+  .selasar-description,
+  .selasar-description p {
+    text-align: center !important;
+    font-size: 0.95rem;
+  }
+}
+
+.selasar-description a {
+  color: var(--accent-color);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.selasar-description a:hover,
+.selasar-description a:focus {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* Judul bagian dengan garis */
+.section-heading {
+  display: flex !important;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 0.5rem;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  width: 100%;
+  /* KRITIS: agar span dapat mengembang penuh */
+}
+
+.section-heading h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--text-main);
+}
+
+.section-heading span {
+  display: none !important;
+  /* Disembunyikan, garis dibuat via ::after */
+}
+
+.section-heading::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background-color: var(--border-soft);
+  display: block;
+}
+
+/* Wrapper Listing dan Panah Navigasi > */
+.selasar-listing-wrapper {
+  position: relative !important;
+  width: 100% !important;
+}
+
+.selasar-more-arrow {
+  position: absolute !important;
+  right: -2rem !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--text-muted) !important;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  font-size: 1.5rem !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  transition: color 0.2s ease, transform 0.2s ease !important;
+  z-index: 10 !important;
+}
+
+.selasar-more-arrow:hover {
+  color: var(--accent-color) !important;
+  transform: translateY(-50%) translateX(4px) !important;
+}
+
+/* Mode gelap untuk bagian spesifik Selasar */
+html[data-rahmuldam-theme="dark"] body.selasar .quarto-title h1,
+html[data-rahmuldam-theme="dark"] body.selasar .selasar-name,
+html[data-rahmuldam-theme="dark"] body.selasar .section-heading h2 {
+  color: var(--text-main);
+}
+
+html[data-rahmuldam-theme="dark"] body.selasar .selasar-description {
+  color: var(--text-muted);
+}
+
+/* =========================================================
+   KARTU POSTINGAN (GRID ITEM) SELASAR
+   ========================================================= */
+
+body.selasar .quarto-listing {
+  margin-bottom: 0 !important;
+  max-width: 100%;
+}
+
+.quarto-grid-item.card {
+  border: 1px solid var(--border-soft) !important;
+  box-shadow: none !important;
+  background-color: var(--surface-card) !important;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
+  min-height: 145px !important;
+  height: 100% !important;
+}
+
+.quarto-grid-item.card:hover {
+  transform: translateY(-4px) !important;
+  border-color: color-mix(in srgb, var(--accent-color) 35%, var(--border-soft)) !important;
+  box-shadow: 0 8px 24px rgba(31, 42, 55, 0.08) !important;
+}
+
+html[data-rahmuldam-theme="dark"] body.selasar .quarto-grid-item.card {
+  background-color: var(--surface-card) !important;
+  border-color: var(--border-soft) !important;
+}
+
+.quarto-grid-item .card-img-top,
+.quarto-grid-item .listing-item-img {
+  flex: 0 0 30% !important;
+  width: 30% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-right: none !important;
+}
+
+.quarto-grid-item .card-img-top img,
+.quarto-grid-item .listing-item-img img {
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  margin: 0 !important;
+}
+
+.quarto-grid-item .card-body {
+  flex: 1 1 70% !important;
+  width: 70% !important;
+  padding: 0.75rem 0.95rem !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+}
+
+body.selasar .listing-title {
+  color: var(--accent-color) !important;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  letter-spacing: -0.01em !important;
+  margin-bottom: 0.35rem !important;
+}
+
+body.selasar .listing-description {
+  color: var(--text-muted) !important;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  font-size: 0.78rem !important;
+  line-height: 1.45 !important;
+  margin: 0 !important;
+}
+
+/* Responsif Selasar */
+@media (max-width: 1199px) {
+  body.selasar .quarto-listing-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 767px) {
+  body.selasar .quarto-listing-cols-3 {
+    grid-template-columns: 1fr !important;
+  }
+
+  body.selasar .quarto-title h1 {
+    font-size: 2.15rem;
+  }
+
+  .selasar-profile {
+    margin-bottom: 3rem;
+  }
+
+  .selasar-profile-image {
+    width: 128px;
+    height: 128px;
+  }
+
+  .selasar-description {
+    text-align: left;
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  body.selasar .quarto-listing-cols-4 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .section-heading {
+    gap: 0.9rem;
+  }
+}
+
+/* =========================================================
+   HALAMAN KONTEN (SAINS, SASTRA, SOSOK)
+   ========================================================= */
+
+body.content-page #quarto-content {
+  max-width: 1040px !important;
+  margin: 0 auto !important;
+  padding-left: 1.5rem !important;
+  padding-right: 1.5rem !important;
+  box-sizing: border-box !important;
+}
+
+body.content-page .page-columns {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: space-between !important;
+  align-items: flex-start !important;
+  width: 100% !important;
+  gap: 4rem !important;
+}
+
+body.content-page main.content {
+  flex: 1 1 740px !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  padding-top: 0 !important;
+  margin: 0 !important;
+}
+
+body.content-page #quarto-margin-sidebar {
+  flex: 0 0 180px !important;
+  width: 180px !important;
+  margin: 0 0 0 auto !important;
+  order: 2 !important;
+  padding-top: 0.5rem !important;
+  text-align: left !important;
+}
+
+body.content-page .quarto-about-trestles {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 3.5rem !important;
+  align-items: flex-start !important;
+  width: 100% !important;
+}
+
+body.content-page .quarto-about-trestles .about-entity {
+  flex: 0 0 280px !important;
+  max-width: 280px !important;
+}
+
+body.content-page .quarto-about-trestles .about-entity img {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+body.content-page .quarto-about-trestles .about-contents {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  font-size: 0.95rem !important;
+  line-height: 1.7 !important;
+}
+
+/* Blok kontak di halaman Sosok */
+.contact-block {
+  font-size: 0.8rem;
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 0.2rem 0.5rem;
+  text-align: left;
+  width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 991px) {
+  body.content-page #quarto-content {
+    max-width: 100% !important;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+
+  body.content-page .page-columns {
+    flex-direction: column !important;
+    gap: 1.5rem !important;
+  }
+
+  body.content-page #quarto-margin-sidebar {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    order: 1 !important;
+  }
+
+  body.content-page .quarto-about-trestles {
+    flex-direction: column !important;
+  }
+
+  body.content-page .quarto-about-trestles .about-entity {
+    flex: 0 0 auto !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+  }
+}
+
+/* Tipografi Judul (Selesar Style) */
+body.content-page .quarto-title-block .title,
+body.content-page h1.title,
+body.content-page h1:first-child {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem) !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--text-main) !important;
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
+.page-intro {
+  font-size: 1.2rem !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  letter-spacing: -0.015em !important;
+  color: var(--text-main) !important;
+  margin-bottom: 2rem !important;
+}
+
+/* Tampilan Ikon Sosial di Halaman Sosok (About) */
+body.content-page .about-links {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  gap: 0.85rem !important;
+  margin-top: 0.85rem !important;
+}
+
+body.content-page .about-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--accent-color) !important;
+  text-decoration: none !important;
+  transition: transform 0.25s ease, opacity 0.25s ease !important;
+}
+
+body.content-page .about-link:hover,
+body.content-page .about-link:focus {
+  opacity: 0.8 !important;
+  transform: translateY(-3px) !important;
+}
+
+body.content-page .about-link i {
+  font-size: 1.1rem !important;
+}
+
+body.content-page .about-link .about-link-text {
+  display: none !important;
+}
+
+/* Daftar Postingan Sains & Sastra */
+.quarto-listing-default .quarto-post {
+  border: none !important;
+  box-shadow: none !important;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-soft) !important;
+  display: grid !important;
+  grid-template-columns: 30% 1fr !important;
+  grid-template-areas:
+    "thumb body"
+    "thumb meta" !important;
+  column-gap: 1.5rem !important;
+  row-gap: 0.35rem !important;
+}
+
+.quarto-listing-default .quarto-post:last-child {
+  border-bottom: none !important;
+}
+
+.quarto-listing-default .quarto-post:not(:has(.thumbnail)) {
+  grid-template-columns: 1fr !important;
+  grid-template-areas:
+    "body"
+    "meta" !important;
+}
+
+.quarto-listing-default .thumbnail {
+  grid-area: thumb;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.quarto-listing-default .thumbnail img,
+.quarto-listing-default .thumbnail .listing-item-img-placeholder {
+  width: 100% !important;
+  height: 120px !important;
+  object-fit: cover !important;
+  border-radius: 6px;
+}
+
+.quarto-listing-default .body {
+  grid-area: body;
+}
+
+.quarto-listing-default .listing-title,
+.quarto-listing-default .listing-title a {
+  font-size: 1.1rem !important;
+  font-weight: 650;
+  color: var(--text-main) !important;
+  transition: color 220ms ease;
+  line-height: 1.35;
+  margin-bottom: 0.3rem !important;
+  text-decoration: none !important;
+}
+
+.quarto-listing-default .listing-title a:hover,
+.quarto-listing-default .listing-title a:focus {
+  color: var(--accent-color) !important;
+}
+
+.quarto-listing-default .listing-description,
+.quarto-listing-default .listing-description p,
+.quarto-listing-default .listing-description a {
+  font-size: 0.85rem !important;
+  line-height: 1.55;
+  color: var(--text-muted) !important;
+  margin-bottom: 0 !important;
+  text-decoration: none !important;
+}
+
+.quarto-listing-default .metadata {
+  grid-area: meta;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 0 !important;
+  font-size: 0.78rem !important;
+  color: var(--text-muted) !important;
+  margin-top: 0.25rem !important;
+}
+
+.quarto-listing-default .metadata a {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  color: var(--text-muted) !important;
+  text-decoration: none !important;
+  font-size: 0.78rem !important;
+}
+
+.quarto-listing-default .listing-date {
+  color: var(--text-muted) !important;
+}
+
+.quarto-listing-default .listing-date::after {
+  content: "|";
+  margin: 0 0.45rem;
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.quarto-listing-default .listing-author {
+  color: var(--text-muted) !important;
+}
+
+html[data-rahmuldam-theme="dark"] .page-intro,
+html[data-rahmuldam-theme="dark"] body.content-page .quarto-title-block .title,
+html[data-rahmuldam-theme="dark"] body.content-page h1.title,
+html[data-rahmuldam-theme="dark"] body.content-page h1:first-child,
+html[data-rahmuldam-theme="dark"] body.content-page .quarto-about-trestles h2,
+html[data-rahmuldam-theme="dark"] body.content-page .quarto-about-trestles h3,
+html[data-rahmuldam-theme="dark"] body.content-page .quarto-about-trestles p,
+html[data-rahmuldam-theme="dark"] body.content-page .quarto-about-trestles li {
+  color: var(--text-main) !important;
+}
+
+html[data-rahmuldam-theme="dark"] .quarto-listing-default .listing-description,
+html[data-rahmuldam-theme="dark"] .quarto-listing-default .listing-description p,
+html[data-rahmuldam-theme="dark"] .quarto-listing-default .listing-description a,
+html[data-rahmuldam-theme="dark"] .quarto-listing-default .metadata,
+html[data-rahmuldam-theme="dark"] .quarto-listing-default .metadata a,
+html[data-rahmuldam-theme="dark"] .quarto-listing-default .listing-date,
+html[data-rahmuldam-theme="dark"] .quarto-listing-default .listing-author {
+  color: var(--text-muted) !important;
+}
+
+.quarto-listing-category-title {
+  font-size: 0 !important;
+  margin-bottom: 0.4rem !important;
+}
+
+.quarto-listing-category-title::after {
+  content: "kategori";
+  font-size: 0.85rem !important;
+  font-weight: 650 !important;
+  color: var(--text-main) !important;
+  display: block !important;
+}
+
+.quarto-listing-category .category {
+  font-size: 0.8rem !important;
+  color: var(--text-muted) !important;
+}
+
+.quarto-listing-category .category:hover {
+  color: var(--accent-color) !important;
+}
+
+html[data-rahmuldam-theme="dark"] .page-footer,
+html[data-rahmuldam-theme="dark"] .nav-footer {
+  background-color: var(--surface-page) !important;
+  color: var(--text-main);
+}
+
+/* =========================================================
+   STYLING HALAMAN POSTINGAN INDIVIDUAL
+   ========================================================= */
+
+.quarto-title-block .title {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  font-weight: 700 !important;
+  color: var(--text-main) !important;
+  letter-spacing: -0.02em !important;
+}
+
+.quarto-title-block .subtitle {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  color: var(--text-muted) !important;
+  font-weight: 400 !important;
+  margin-top: 0.4rem !important;
+}
+
+.quarto-title-meta,
+.quarto-title-meta div,
+.quarto-title-meta span,
+.quarto-title-meta a {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  color: var(--text-muted) !important;
+  font-size: 0.85rem !important;
+}
+
+.quarto-title-meta a:hover {
+  color: var(--accent-color) !important;
+}
+
+blockquote {
+  border-left: 3px solid var(--accent-color) !important;
+  padding-left: 1.1rem !important;
+  margin: 1.5rem 0 !important;
+  font-style: italic !important;
+  color: var(--text-muted) !important;
+}
+
+body:not(.selasar) main.content img {
+  border-radius: 8px !important;
+}
+
+.selasar-more-arrow {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--text-muted) !important;
+  font-size: 1.1rem !important;
+  text-decoration: none !important;
+  margin-left: 0.75rem !important;
+  transition: color 0.2s ease, transform 0.2s ease !important;
+}
+
+.selasar-more-arrow:hover {
+  color: var(--accent-color) !important;
+  transform: translateX(3px) !important;
+}
+
+/* Margin footer sejajar dengan navbar */
+.nav-footer {
+  padding-left: 3rem !important;
+  padding-right: 3rem !important;
+  font-size: 0.82rem !important;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  color: var(--text-muted) !important;
+}
+
+.nav-footer a {
+  color: var(--accent-color) !important;
+  text-decoration: none !important;
+}
+
+.nav-footer a:hover {
+  text-decoration: underline !important;
+  text-underline-offset: 0.15em !important;
+}

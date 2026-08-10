@@ -1,0 +1,22 @@
+---
+title: "Sastra"
+body-classes: content-page
+listing:
+  contents: "posts/*/index.qmd"
+  sort: "date desc"
+  type: default
+  image-align: left
+  categories: true
+  sort-ui: false
+  filter-ui: false
+  page-size: 10
+  fields: [image, title, description, author, date]
+  include:
+    categories:
+      - Esai
+      - Cerita
+      - Puisi
+page-layout: article
+---
+
+<p class="page-intro">Ruang untuk perjumpaan, ingatan, fiksi, puisi, serta kegusaran terhadap berbagai persoalan dalam kehidupan.</p>

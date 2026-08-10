@@ -7,43 +7,48 @@ listing:
   contents: posts
   sort: "date desc"
   type: grid
-  grid-columns: 4
+  grid-columns: 3
   categories: false
   sort-ui: false
   filter-ui: false
-  page-size: 4
+  page-size: 3
   fields:
     - image
     - title
     - description
 
-page-layout: full
 title-block-banner: false
 toc: false
+page-layout: full
 ---
 
 <div class="selasar-profile">
-
-  ![Foto profil Rahmad Muliadi Damanik](/images/profile.jpg){.selasar-profile-image}
-
+  <img src="/images/profile.jpg" alt="Foto profil Rahmad Muliadi Damanik" class="selasar-profile-image">
   <h1 class="selasar-name">Rahmad Muliadi Damanik</h1>
-
+  
   <div class="selasar-socials" aria-label="Profil dan media sosial">
+  <a href="https://github.com/rahmuldam" aria-label="GitHub"><i class="bi bi-github"></i></a>
+  <a href="https://www.linkedin.com/in/rahmad-muliadi-damanik-533068207/" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>
+  <a href="https://scholar.google.com/citations?user=slg7n9cAAAAJ&hl=en&authuser=2" aria-label="Google Scholar"><i class="bi bi-mortarboard-fill"></i></a>
+  <a href="https://www.instagram.com/rahmuldam/" aria-label="Instagram"><i class="bi bi-instagram"></i></a>
+  <a href="https://facebook.com/rahmad.muliadi.damanik" aria-label="Facebook"><i class="bi bi-facebook"></i></a>
+  <a href="https://medium.com/@rahmuldam" aria-label="Medium"><i class="bi bi-medium"></i></a>
+  <a href="https://strava.app.link/6zsoixuqg5b" aria-label="Strava"><i class="bi bi-strava"></i></a>
   </div>
 
   <p class="selasar-description">
-    Beberapa tulisan di sini tumbuh untuk
-    <a href="https://psikologi.unpad.ac.id/"
-       target="_blank"
-       rel="noopener noreferrer">belajar dan mengajar</a>
-    dalam rangka mencerdaskan kehidupan bangsa.
-    Beberapa lainnya hadir untuk berbiak dan menolak patuh pada metodologi penelitian.
-    Selamat datang di taman digital saya.
+  Beberapa tulisan di sini tumbuh untuk <a href="https://psikologi.unpad.ac.id/" target="_blank" rel="noopener noreferrer">belajar dan mengajar</a> dalam rangka mencerdaskan kehidupan bangsa.<br>
+  Beberapa lainnya hadir untuk berbiak dan menolak patuh pada metodologi penelitian.<br>
+  Selamat datang di taman digital saya.
   </p>
-
 </div>
 
 <div class="section-heading">
   <h2>Tulisan terbaru</h2>
   <span aria-hidden="true"></span>
+</div>
+
+<div class="selasar-listing-wrapper">
+  <div id="tulisan-terbaru"></div>
+  <a href="sains.qmd" class="selasar-more-arrow" title="Lihat semua tulisan">&gt;</a>
 </div>

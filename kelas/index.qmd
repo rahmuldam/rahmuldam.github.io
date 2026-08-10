@@ -1,5 +1,0 @@
----
-title: "Kelas"
----
-
-Ruang untuk bahan, penjelasan, dan hal-hal yang saya pelajari bersama mahasiswa di dalam maupun di luar kelas.

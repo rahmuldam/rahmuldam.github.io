@@ -11,6 +11,7 @@ keywords:
   - analisis data
   - reproducible research
 description: "Sebuah percobaan sederhana untuk memastikan bahwa kode R, tabel, dan grafik dapat dijalankan serta ditampilkan melalui Quarto."
+image: featured.png
 toc: true
 toc-title: "Isi tulisan"
 title-block-banner: false
@@ -18,6 +19,8 @@ code-fold: true
 code-summary: "Tampilkan kode R"
 code-tools: true
 execute:
+  freeze: true
+  eval: false
   echo: true
   warning: false
   message: false

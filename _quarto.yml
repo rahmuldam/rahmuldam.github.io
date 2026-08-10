@@ -4,54 +4,49 @@ project:
   resources:
     - "images/**"
     - "theme-controls.js"
+    - "icon/**"
 
 website:
   title: "rahmuldam"
   site-url: "https://rahmuldam.github.io"
-  description: "Catatan tentang suka duka dan angka"
+  description: "Situs akademik Rahmad Muliadi Damanik — dosen dan psikometrikawan di Fakultas Psikologi Universitas Padjadjaran. Berisi tulisan ilmiah, esai, dan catatan tentang psikometrika, pengukuran, serta sastra."
+  favicon: icon/favicon.ico
+  open-graph:
+    title: "rahmuldam — Rahmad Muliadi Damanik"
+    description: "Situs akademik Rahmad Muliadi Damanik — psikometrika, pengukuran, dan sastra."
+    image: /images/profile.jpg
+    locale: id_ID
+  twitter-card:
+    title: "rahmuldam — Rahmad Muliadi Damanik"
+    description: "Situs akademik Rahmad Muliadi Damanik — psikometrika, pengukuran, dan sastra."
+    image: /images/profile.jpg
+    card-style: summary
 
   navbar:
 
     left:
-      - text: "Selasar"
+      - text: "selasar"
         href: index.qmd
 
-      - text: "Sains"
-        menu:
-          - text: "Kelas"
-            href: kelas/index.qmd
-          - text: "Penelitian"
-            href: penelitian/index.qmd
-          - text: "Catatan"
-            href: catatan/index.qmd
+      - text: "sains"
+        href: sains.qmd
 
-      - text: "Sastra"
-        menu:
-          - text: "Esai"
-            href: esai/index.qmd
-          - text: "Cerita"
-            href: cerita/index.qmd
-          - text: "Puisi"
-            href: puisi/index.qmd
+      - text: "sastra"
+        href: sastra.qmd
 
-      - text: "Sosok"
+      - text: "sosok"
         href: about.qmd
-
-    tools:
-      - icon: github
-        href: https://github.com/rahmuldam
-        aria-label: "GitHub rahmuldam"
 
     search: true
 
   page-footer:
-    left: "© 2026 rahmuldam"
-    right: "Catatan tentang suka duka dan angka"
+    left: "© 2026 [rahmuldam](/)"
+    right: "[Lisensi](lisensi.qmd) | [Kontak](mailto:rahmad.muliadi@unpad.ac.id)"
 
 format:
   html:
     theme: litera
-    css: styles.css
+    css: theme.css
     include-after-body: theme-controls.html
     toc: true
 

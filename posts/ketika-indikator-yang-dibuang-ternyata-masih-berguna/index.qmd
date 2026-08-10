@@ -4,6 +4,8 @@ author: "rahmuldam"
 date: "2026-07-29"
 categories:
   - Penelitian
+image: featured.jpg
+image-alt: "Visualisasi data pengukuran Rasch model untuk perilaku ramah lingkungan"
 keywords:
   - rasch model
   - psikometri

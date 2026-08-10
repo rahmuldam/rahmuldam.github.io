@@ -1,0 +1,22 @@
+---
+title: "Sains"
+body-classes: content-page
+listing:
+  contents: "posts/*/index.qmd"
+  sort: "date desc"
+  type: default
+  image-align: left
+  categories: true
+  sort-ui: false
+  filter-ui: false
+  page-size: 10
+  fields: [image, title, description, author, date]
+  include:
+    categories:
+      - Penelitian
+      - Kelas
+      - Catatan
+page-layout: article
+---
+
+<p class="page-intro">Ruang untuk publikasi, bahan kelas, catatan metodologi, dan berbagai perihal yang saya bagikan dan pelajari bersama mahasiswa.</p>

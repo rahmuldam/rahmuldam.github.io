@@ -1,19 +1,90 @@
 ---
-title: "About"
-image: profile.jpg
+title: "Rahmad Muliadi Damanik"
+body-classes: content-page
+image: images/sosok.jpg
 about:
-  template: jolla
+  template: trestles
+  image-width: 15em
+  image-shape: rounded
   links:
-    - icon: bluesky
-      text: Bluesky
-      href: https://bsky.app/
-    - icon: linkedin
-      text: LinkedIn
-      href: https://linkedin.com
     - icon: github
-      text: Github
-      href: https://github.com
-
+      href: https://github.com/rahmuldam
+    - icon: linkedin
+      href: https://www.linkedin.com/in/rahmad-muliadi-damanik-533068207/
+    - icon: mortarboard-fill
+      href: https://scholar.google.com/citations?user=slg7n9cAAAAJ&hl=en&authuser=2
+    - icon: instagram
+      href: https://www.instagram.com/rahmuldam/
+    - icon: facebook
+      href: https://facebook.com/rahmad.muliadi.damanik
+    - icon: medium
+      href: https://medium.com/@rahmuldam
+    - icon: strava
+      href: https://strava.app.link/6zsoixuqg5b
+toc: false
+page-layout: article
 ---
 
-About this blog
+<div id="contact-block" class="contact-block">
+  <strong>Email</strong> <span>:</span> <div><a href="mailto:rahmad.muliadi@unpad.ac.id">rahmad.muliadi@unpad.ac.id</a><br><a href="mailto:rahmadmuliadidamanik@gmail.com">rahmadmuliadidamanik@gmail.com</a></div>
+  <strong>Website</strong> <span>:</span> <div><a href="https://rahmuldam.github.io">https://rahmuldam.github.io</a></div>
+  <strong>ORCID</strong> <span>:</span> <div><a href="https://orcid.org/0000-0002-2145-5755" target="_blank" rel="noopener noreferrer">https://orcid.org/0000-0002-2145-5755</a></div>
+  <strong>Blog</strong> <span>:</span> <div><a href="https://blogs.unpad.ac.id/rahmadmuliadi/" target="_blank" rel="noopener noreferrer">https://blogs.unpad.ac.id/rahmadmuliadi/</a></div>
+  <strong>CV</strong> <span>:</span> <div><a href="https://mailunpadac-my.sharepoint.com/:w:/g/personal/rahmad_muliadi_surel_unpad_ac_id/IQCTOqDeVUYyRLROwcY-UMDnAeUTo5Aw2YdJ3t87mQ9k9gs?e=PsyCQ7" target="_blank" rel="noopener noreferrer">Indonesia</a> | <a href="https://mailunpadac-my.sharepoint.com/:w:/g/personal/rahmad_muliadi_surel_unpad_ac_id/IQBnGdOxak33Q5jFFB_iumLSAc3VWfjpsLJbLI0ym9vmciE?e=j3nKGO" target="_blank" rel="noopener noreferrer">English</a></div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const contactBlock = document.getElementById("contact-block");
+  const aboutLinks = document.querySelector(".about-links");
+  // Pindahkan blok kontak ke bawah kumpulan ikon (kolom kiri)
+  if (aboutLinks && contactBlock) {
+    aboutLinks.parentNode.insertBefore(contactBlock, aboutLinks.nextSibling);
+  }
+});
+</script>
+
+## Tentang saya
+
+Akhir-akhir ini, saya sering bekerja di antara manusia, data, dan alat ukur. Perhatian utama saya tertuju pada cara kita mengembangkan, mengevaluasi, dan menggunakan pengukuran secara tepat, adil, serta dapat dipertanggungjawabkan dalam pendidikan dan ilmu sosial. 
+
+Ketertarikan saya pada psikometrika berangkat dari pertanyaan yang sederhana tetapi tidak pernah benar-benar selesai: apakah angka yang kita hasilkan sungguh mewakili hal yang ingin kita pahami?
+Pertanyaan tersebut membawa saya pada pengembangan dan adaptasi instrumen, evaluasi validitas dan reliabilitas, pemodelan psikometrik. Dalam pekerjaan sehari-hari, saya sering bergelut dengan pendekatan-pendekatan seperti *Rasch Model*, dan *Structural Equation Model* untuk memeriksa bagaimana alat ukur bekerja pada manusia dan konteks yang berbeda.
+
+Saya juga menaruh perhatian khusus pada keadilan pengukuran dan relevansi budaya. Instrumen yang baik tidak hanya perlu menghasilkan statistik yang memadai, tetapi juga harus masuk akal bagi populasi tempat instrumen tersebut digunakan. Karena itu, pekerjaan psikometrik bagi saya bukan sekadar menjalankan model, melainkan mempertemukan teori, data, konteks, dan konsekuensi penggunaan skor.
+
+Kegiatan belajar dan mengajar menjadi bagian penting dari proses tersebut. Mengajar memaksa saya menjelaskan gagasan yang rumit dengan lebih jernih, sementara pertanyaan mahasiswa sering mengingatkan bahwa hasil analisis yang canggih belum tentu berguna apabila tidak dapat dipahami dan dipertanggungjawabkan.
+Di luar tulisan akademik, saya juga merawat esai, cerita, puisi, dan catatan personal. Tidak semua pengalaman perlu diubah menjadi variabel. Sebagian cukup diberi ruang hidup sendiri.
+
+## Perjalanan Singkat
+
+### Pendidikan
+
+Saya menyelesaikan Magister Psikologi dengan peminatan Psikometrika di Universitas Padjadjaran pada 2025. Tesis saya membahas adaptasi *Littering Attitude Scale* ke dalam bahasa Indonesia. Program magister tersebut diselesaikan dalam tiga semester.
+Sebelumnya, saya menyelesaikan Sarjana Psikologi di Universitas Islam Riau melalui jalur publikasi ilmiah. Penelitian sarjana saya berupa tinjauan literatur sistematis mengenai kebahagiaan santri di pesantren.
+
+### Pengalaman
+
+Sejak Agustus 2025, saya mengemban amanah sebagai dosen luar biasa di Fakultas Psikologi Universitas Padjadjaran. Saya juga terlibat sebagai psikometrikawan di Pusat Studi Psikometrika, Fakultas Psikologi Universitas Padjadjaran sejak dua tahun sebelumnya.
+Sebelum berfokus pada pengukuran dan pendidikan tinggi, saya pernah terlibat dalam layanan psikologi terapan serta proses rekrutmen, seleksi, dan asesmen. Pengalaman tersebut memberi saya kesempatan melihat penggunaan alat ukur dari sisi penelitian, pendidikan, layanan psikologi, dan pengambilan keputusan.
+
+## Publikasi Pilihan
+
+**Initial comparison of psychometric properties of the Japanese Parenting Style Scale (JPSS) in Indonesia and Japan**<br>
+*Acta Psychologica*, 2026.<br>
+[https://doi.org/10.1016/j.actpsy.2025.106065](https://doi.org/10.1016/j.actpsy.2025.106065)
+
+**Psychometric validation of the Nature Relatedness Scale short form (NR-6) in Indonesia: Insights from the Rasch model**<br>
+*Romanian Journal of Applied Psychology*, 2026.<br>
+[https://doi.org/10.2478/rjap-2026-0005](https://doi.org/10.2478/rjap-2026-0005)
+
+**Psychometric properties of JPSS (Japanese parenting style scale) between mother and father in West Java, Indonesia**<br>
+*Frontiers in Psychology*, 2026.<br>
+[https://doi.org/10.3389/fpsyg.2026.1785102](https://doi.org/10.3389/fpsyg.2026.1785102)
+
+**Evaluation of an environmentally friendly behavior scale among Indonesian university students using the Rasch model**<br>
+*Acta Psychologica*, 2025.<br>
+[https://doi.org/10.1016/j.actpsy.2025.105087](https://doi.org/10.1016/j.actpsy.2025.105087)
+
+---
+*Silakan hubungi saya melalui salah satu tautan di samping atau melalui surel (di bagian footer) untuk diskusi lebih lanjut maupun potensi kolaborasi.*

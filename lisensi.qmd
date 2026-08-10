@@ -1,0 +1,17 @@
+---
+title: "Lisensi"
+description: "Ketentuan ringkas mengenai penggunaan konten"
+toc: false
+---
+
+© 2026 Rahmad Muliadi Damanik.
+
+Silakan membagikan tautan menuju tulisan, video, atau materi di situs ini melalui media sosial, surel, dan aplikasi percakapan.
+
+Kecuali dinyatakan lain, tulisan dan karya asli di **rahmuldam.github.io** dilindungi hak cipta. Kutipan singkat diperbolehkan dengan mencantumkan nama penulis dan/atau tautan menuju sumber asli. Penerbitan ulang, adaptasi, pengunggahan ulang, atau penggunaan komersial memerlukan izin tertulis.
+
+Materi pembelajaran, tutorial, video, kode, dan data dapat memiliki lisensi atau ketentuan tersendiri. Jika suatu materi dapat digunakan kembali secara terbuka, keterangannya akan dicantumkan pada halaman atau repository terkait.
+
+Materi milik pihak lain tetap mengikuti hak cipta dan lisensi sumbernya.
+
+Jika Anda ingin menggunakan suatu karya atau masih ragu mengenai ketentuannya, silakan menghubungi saya melalui kontak yang tersedia.
