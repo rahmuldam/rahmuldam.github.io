@@ -52,6 +52,11 @@ button {
 body {
   background-color: var(--surface-page);
   color: var(--text-main);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+}
+
+* {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
 html[data-rahmuldam-theme="dark"] .navbar,

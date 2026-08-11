@@ -1,4 +1,4 @@
-# preview.ps1 — Jalankan Quarto Preview Bersih untuk rahmuldam.github.io
+# preview.ps1 â€” Jalankan Quarto Preview Bersih untuk rahmuldam.github.io
 # Cara pakai: klik kanan -> "Run with PowerShell"
 #             atau ketik di terminal: .\preview.ps1
 
@@ -7,7 +7,7 @@ $projectRoot = $PSScriptRoot
 
 Write-Host ""
 Write-Host "================================================" -ForegroundColor Cyan
-Write-Host "  rahmuldam.github.io — Preview Launcher" -ForegroundColor Cyan
+Write-Host "  rahmuldam.github.io â€” Preview Launcher" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 Write-Host ""
 
