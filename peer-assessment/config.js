@@ -29,6 +29,9 @@ window.PEER_ASSESSMENT_CONFIG = {
       program: "S2",
       course: "Pengukuran dalam Psikologi",
       active: true,
+      askThesisScale: true,
+      projectLabel: "proyek adaptasi alat ukur",
+      groupDetailLabel: "Alat Ukur Kelompok",
       // Ganti kode akses ini sesuai kesepakatan kelas (samakan dengan ACCESS_CODE di Code.gs)
       accessCode: "S2-PENGUKURAN-2026",
       // Tempel URL Web App Google Apps Script setelah deploy (akhiran /exec)
@@ -51,6 +54,343 @@ window.PEER_ASSESSMENT_CONFIG = {
             "Mahasiswa Uji B",
             "Mahasiswa Uji C"
           ]
+        }
+      ]
+    },
+    {
+      id: "2026-s1-eksperimen",
+      label: "2026 — S1 — Psikologi Eksperimen",
+      semester: "2026",
+      program: "S1",
+      course: "Psikologi Eksperimen",
+      active: true,
+      askThesisScale: false,
+      projectLabel: "proyek penelitian eksperimen",
+      groupDetailLabel: "Topik Eksperimen",
+      mfdpm: {
+        enabled: true,
+        includeSelf: true,
+        dimensions: [
+          {
+            id: "K1",
+            title: "Klaster 1 — Perancangan &amp; Persiapan Eksperimen (B1–B3)",
+            plainTitle: "Klaster 1 — Perancangan & Persiapan Eksperimen (B1–B3)"
+          },
+          {
+            id: "K2",
+            title: "Klaster 2 — Pengambilan &amp; Analisis Data (B4–B5)",
+            plainTitle: "Klaster 2 — Pengambilan & Analisis Data (B4–B5)"
+          },
+          {
+            id: "K3",
+            title: "Klaster 3 — Presentasi Responsi &amp; Pelaporan (B6–B7)",
+            plainTitle: "Klaster 3 — Presentasi Responsi & Pelaporan (B6–B7)"
+          }
+        ]
+      },
+      vignetteContext:
+        "<strong>Bayangkan Anda berada dalam satu kelompok penelitian eksperimen bersama tiga rekan: Dimas, Nadia, dan Fajar.</strong> Sejak awal semester, kelompok Anda sepakat membagi tugas secara merata di setiap tahap—mulai dari eksplorasi topik, penyusunan proposal UTS, pengembangan material dan uji coba prosedur, pengambilan data partisipan, analisis data, responsi, hingga penulisan laporan akhir dan manuskrip jurnal.",
+      vignettes: [
+        {
+          id: "V1",
+          name: "Dimas",
+          title: 'Profil Kasus 1 — "Dimas"',
+          paragraphs: [
+            "Sejak pertemuan awal, Dimas aktif membantu mempertajam rumusan masalah dan merangkai kerangka pemikiran dari literatur yang dikumpulkan kelompok, lalu menyatukan seluruh bagian proposal UTS agar alurnya konsisten. Pada tahap persiapan, ia menyusun protokol eksperimen dan memimpin <em>pilot testing</em>, bahkan langsung memperbaiki instruksi yang sempat membingungkan partisipan uji coba.",
+            "Saat pengambilan data, Dimas ikut mengatur jadwal dan logistik sesi eksperimen serta hadir di hampir semua sesi untuk memastikan prosedur berjalan seragam. Ketika masuk tahap analisis, ia memimpin pembersihan data mentah, menjalankan uji statistik dan pengecekan asumsi, serta menjelaskan kembali hasil dan tabelnya agar anggota lain ikut memahami sebelum responsi.",
+            "Saat responsi di hadapan dosen dan penanggap, Dimas membantu menjawab pertanyaan teknis terkait kontrol variabel dan analisis dengan tetap memberi ruang bagi rekan lain, kemudian mengoordinasikan tindak lanjut masukan dosen dan penanggap. Menjelang UAS, selain menyelesaikan bagiannya sendiri, ia juga menyunting laporan akhir dan manuskrip jurnal agar sistematika dan format sitasinya rapi sebelum dikumpulkan."
+          ]
+        },
+        {
+          id: "V2",
+          name: "Nadia",
+          title: 'Profil Kasus 2 — "Nadia"',
+          paragraphs: [
+            "Pada paruh awal semester, Nadia mengerjakan bagian tinjauan teoritis dan proposal UTS sesuai pembagian kelompok dengan cukup rapi dan tepat waktu. Saat pengembangan material dan uji coba, ia membantu menyiapkan lembar persetujuan serta kuesioner pendukung, dan hadir saat <em>pilot testing</em> berlangsung.",
+            "Saat pengambilan data eksperimen, Nadia cukup bisa diandalkan: ia ikut mencari partisipan sesuai porsinya dan menjalankan peran sebagai <em>experimenter</em> pada jadwal yang menjadi gilirannya. Namun, ketika masuk tahap pengolahan dan analisis data, Nadia cenderung pasif dan menyerahkan prosesnya kepada rekan lain karena merasa kurang percaya diri dengan statistik.",
+            "Saat presentasi responsi, Nadia menyampaikan bagian yang ditugaskan kepadanya secara wajar, meski belum banyak terlibat menjawab pertanyaan di luar porsinya. Untuk laporan akhir dan manuskrip jurnal, ia menyelesaikan bagiannya mendekati tenggat sehingga perlu sedikit penyelarasan ulang oleh rekan lain agar menyatu dengan bagian lain."
+          ]
+        },
+        {
+          id: "V3",
+          name: "Fajar",
+          title: 'Profil Kasus 3 — "Fajar"',
+          paragraphs: [
+            "Di pertemuan awal, Fajar sempat ikut mengusulkan ide topik penelitian, namun setelah itu ia sering sulit dihubungi dan beberapa kali tidak hadir saat diskusi penyusunan proposal UTS. Bagian tinjauan teoritis dan metodologi yang menjadi porsinya dikirim sangat singkat dan melewati kesepakatan waktu, sehingga rekan lain harus melengkapinya agar proposal tetap layak dikumpulkan.",
+            "Pada tahap persiapan material dan <em>pilot testing</em>, Fajar tidak ikut terlibat dengan alasan bentrok jadwal, dan saat pengambilan data ia hanya membantu mencari sedikit partisipan serta hadir satu kali secara pasif. Pada tahap pengolahan dan analisis data, ia tidak berpartisipasi sama sekali dan baru menanyakan hasilnya menjelang responsi.",
+            "Saat responsi, Fajar terlihat kurang menguasai detail prosedur penelitian kelompoknya sendiri sehingga rekan lain harus mengambil alih jawaban atas pertanyaan dosen dan penanggap. Menjelang pengumpulan laporan akhir dan manuskrip jurnal, ia hanya membantu merapikan sebagian daftar pustaka tanpa ikut menulis atau merevisi substansi naskah."
+          ]
+        }
+      ],
+      items: [
+        {
+          id: "B1",
+          title: "Eksplorasi Topik, Perumusan Masalah &amp; Tinjauan Teoritis",
+          plainTitle: "Eksplorasi Topik, Perumusan Masalah & Tinjauan Teoritis",
+          options: [
+            {
+              score: 0,
+              label: "Tidak berkontribusi",
+              desc: "Misalnya: Tidak terlibat sama sekali dalam diskusi penentuan topik, pencarian literatur, maupun penyusunan latar belakang dan kerangka pemikiran."
+            },
+            {
+              score: 1,
+              label: "Kontribusi terbatas",
+              desc: "Misalnya: Hanya mengumpulkan 1–2 artikel atau menyalin ringkasan tanpa mengaitkannya dengan rumusan masalah dan kerangka pemikiran kelompok."
+            },
+            {
+              score: 2,
+              label: "Kontribusi sesuai porsi",
+              desc: "Misalnya: Aktif berdiskusi menentukan topik, mencari literatur yang relevan, dan menyusun bagian latar belakang/tinjauan teoritis sesuai pembagian tugas."
+            },
+            {
+              score: 3,
+              label: "Kontribusi melampaui porsi",
+              desc: "Misalnya: Mengarahkan penajaman masalah penelitian, menyintesis literatur kunci menjadi kerangka pemikiran yang runtut, serta membantu merapikan tulisan rekan lain."
+            }
+          ]
+        },
+        {
+          id: "B2",
+          title: "Penyusunan Proposal UTS &amp; Rancangan Metodologi Penelitian",
+          plainTitle: "Penyusunan Proposal UTS & Rancangan Metodologi Penelitian",
+          options: [
+            {
+              score: 0,
+              label: "Tidak berkontribusi",
+              desc: "Misalnya: Tidak berkontribusi dalam perancangan metode (variabel, desain eksperimen, partisipan) maupun penulisan proposal UTS."
+            },
+            {
+              score: 1,
+              label: "Kontribusi terbatas",
+              desc: "Misalnya: Menulis bagian proposal secara singkat atau mendekati tenggat tanpa mengecek kesesuaian dengan rancangan eksperimen kelompok."
+            },
+            {
+              score: 2,
+              label: "Kontribusi sesuai porsi",
+              desc: "Misalnya: Menyusun bagian metodologi/proposal sesuai pembagian tugas dengan rapi dan tepat waktu."
+            },
+            {
+              score: 3,
+              label: "Kontribusi melampaui porsi",
+              desc: "Misalnya: Merancang detail desain eksperimen dan kontrol variabel secara cermat, mengintegrasikan seluruh bagian proposal UTS, serta memastikan konsistensi format sebelum dikumpulkan."
+            }
+          ]
+        },
+        {
+          id: "B3",
+          title: "Pengembangan Material, Prosedur, Instrumen &amp; Uji Coba (<em>Pilot Testing</em>)",
+          plainTitle: "Pengembangan Material, Prosedur, Instrumen & Uji Coba (Pilot Testing)",
+          options: [
+            {
+              score: 0,
+              label: "Tidak berkontribusi",
+              desc: "Misalnya: Tidak ikut menyiapkan stimulus/material eksperimen, instrumen, maupun pelaksanaan uji coba prosedur."
+            },
+            {
+              score: 1,
+              label: "Kontribusi terbatas",
+              desc: "Misalnya: Hanya membantu tugas teknis ringan (seperti mencetak lembar atau merapikan berkas) tanpa terlibat menyusun stimulus, instrumen, atau mengevaluasi hasil uji coba."
+            },
+            {
+              score: 2,
+              label: "Kontribusi sesuai porsi",
+              desc: "Misalnya: Menyiapkan bagian material atau instrumen yang ditugaskan (seperti menulis item/soal, membuat video/stimulus, atau menyusun lembar prosedur) serta ikut hadir dan mencatat jalannya uji coba (<em>pilot testing</em>) sesuai pembagian kelompok."
+            },
+            {
+              score: 3,
+              label: "Kontribusi melampaui porsi",
+              desc: "Misalnya: Merancang keseluruhan protokol, stimulus/video, atau instrumen eksperimen hingga siap pakai, mengoordinasikan pelaksanaan <em>pilot testing</em>, serta menemukan celah prosedural dan langsung memperbaikinya sebelum pengambilan data utama."
+            }
+          ]
+        },
+        {
+          id: "B4",
+          title: "Pengambilan Data Penelitian Eksperimen",
+          plainTitle: "Pengambilan Data Penelitian Eksperimen",
+          options: [
+            {
+              score: 0,
+              label: "Tidak berkontribusi",
+              desc: "Misalnya: Tidak ikut merekrut partisipan maupun hadir/terlibat dalam pelaksanaan pengambilan data eksperimen (baik luring maupun daring)."
+            },
+            {
+              score: 1,
+              label: "Kontribusi terbatas",
+              desc: "Misalnya: Hanya membantu merekrut sedikit partisipan atau hadir pasif tanpa peran jelas saat pengambilan data berlangsung."
+            },
+            {
+              score: 2,
+              label: "Kontribusi sesuai porsi",
+              desc: "Misalnya: Memenuhi porsi rekrutmen partisipan dan menjalankan peran sebagai <em>experimenter</em>/pengumpul data sesuai pembagian tugas kelompok (baik saat pengambilan data serentak, bertahap per sesi, maupun daring)."
+            },
+            {
+              score: 3,
+              label: "Kontribusi melampaui porsi",
+              desc: "Misalnya: Mengoordinasikan logistik, perizinan/lokasi (sekolah, kampus, atau daring), dan jadwal partisipan, siap mengambil alih peran saat rekan berhalangan atau kekurangan partisipan, serta menjaga konsistensi prosedur agar kualitas data tetap terjaga."
+            }
+          ]
+        },
+        {
+          id: "B5",
+          title: "Pengolahan &amp; Analisis Data Penelitian",
+          plainTitle: "Pengolahan & Analisis Data Penelitian",
+          options: [
+            {
+              score: 0,
+              label: "Tidak berkontribusi",
+              desc: "Misalnya: Tidak terlibat sama sekali dalam pengecekan data mentah, skoring, maupun analisis statistik."
+            },
+            {
+              score: 1,
+              label: "Kontribusi terbatas",
+              desc: "Misalnya: Hanya melihat hasil akhir atau membantu merapikan sebagian kecil data tanpa memahami maupun mengecek proses analisisnya."
+            },
+            {
+              score: 2,
+              label: "Kontribusi sesuai porsi",
+              desc: "Misalnya: Mengerjakan porsi pengolahan data (seperti <em>input</em>, pengecekan data, atau menjalankan sebagian uji statistik) sesuai pembagian yang disepakati kelompok."
+            },
+            {
+              score: 3,
+              label: "Kontribusi melampaui porsi",
+              desc: "Misalnya: Memimpin pembersihan data secara menyeluruh, melakukan pengecekan asumsi dan uji statistik utama (termasuk menangani anomali data), serta menyusun ringkasan/interpretasi hasil agar dipahami seluruh anggota kelompok."
+            }
+          ]
+        },
+        {
+          id: "B6",
+          title: "Presentasi Responsi &amp; Tindak Lanjut Masukan",
+          plainTitle: "Presentasi Responsi & Tindak Lanjut Masukan",
+          options: [
+            {
+              score: 0,
+              label: "Tidak berkontribusi",
+              desc: "Misalnya: Tidak membantu menyiapkan bahan responsi, tidak hadir/tidak berperan saat responsi, serta tidak ikut menindaklanjuti masukan dosen/penanggap."
+            },
+            {
+              score: 1,
+              label: "Kontribusi terbatas",
+              desc: "Misalnya: Menyusun sebagian kecil salindia (<em>slide</em>) seadanya dan saat responsi hanya membaca teks tanpa mampu menjelaskan prosedur atau menindaklanjuti revisi."
+            },
+            {
+              score: 2,
+              label: "Kontribusi sesuai porsi",
+              desc: "Misalnya: Ikut menyiapkan materi responsi, mempresentasikan bagiannya dengan baik, dan mengerjakan revisi berdasarkan masukan dosen/penanggap sesuai pembagian (termasuk jika aktif berbicara/menjawab namun cenderung mendominasi waktu tanpa memberi ruang cukup bagi rekan lain)."
+            },
+            {
+              score: 3,
+              label: "Kontribusi melampaui porsi",
+              desc: "Misalnya: Menyusun alur presentasi yang jelas, aktif menjawab pertanyaan kritis dari dosen maupun penanggap dengan tetap memberi ruang dan mendukung rekan sekelompok, serta mengoordinasikan perbaikan menyeluruh berdasarkan masukan yang diterima."
+            }
+          ]
+        },
+        {
+          id: "B7",
+          title: "Penulisan Laporan Akhir &amp; Manuskrip Jurnal (UAS)",
+          plainTitle: "Penulisan Laporan Akhir & Manuskrip Jurnal (UAS)",
+          options: [
+            {
+              score: 0,
+              label: "Tidak berkontribusi",
+              desc: "Misalnya: Tidak berkontribusi dalam penulisan maupun penyuntingan laporan akhir dan manuskrip jurnal."
+            },
+            {
+              score: 1,
+              label: "Kontribusi terbatas",
+              desc: "Misalnya: Hanya menyetor tulisan mentah yang belum selaras dengan bagian lain atau sekadar membantu merapikan hal minor (misalnya daftar pustaka) di akhir."
+            },
+            {
+              score: 2,
+              label: "Kontribusi sesuai porsi",
+              desc: "Misalnya: Menulis dan merevisi bagian laporan akhir serta manuskrip jurnal sesuai pembagian tugas, sistematika, dan tenggat kelompok."
+            },
+            {
+              score: 3,
+              label: "Kontribusi melampaui porsi",
+              desc: "Misalnya: Menulis bagian utama secara mendalam, menyelaraskan bahasa dan gaya penulisan (APA) di seluruh laporan dan manuskrip, serta melakukan pemeriksaan akhir sebelum pengumpulan."
+            }
+          ]
+        }
+      ],
+      sections: [
+        {
+          id: "A",
+          label: "Kelas A — Prof. Dr. Wilis Srisayekti, Psikolog.",
+          shortLabel: "Kelas A",
+          lecturer: "Prof. Dr. Wilis Srisayekti, Psikolog.",
+          active: false,
+          inactiveMessage: "Formulir untuk Kelas A (Prof. Dr. Wilis Srisayekti, Psikolog.) belum dibuka."
+        },
+        {
+          id: "B",
+          label: "Kelas B — Rahmad Muliadi, S.Psi, M.Psi.",
+          shortLabel: "Kelas B",
+          lecturer: "Rahmad Muliadi, S.Psi, M.Psi.",
+          active: true,
+          accessCode: "S1-EKSPERIMEN-B-2026",
+          appsScriptUrl: "https://script.google.com/macros/s/AKfycbwh0yH-6Ac522x7kEjf2KFhxQZFaksBAJOLLR8K5J_gtfOczIPrL3iGyoQKc0fm7nmU4A/exec",
+          previewGroups: [
+            {
+              id: "Kelompok Uji Kelas B",
+              scale: "Contoh Topik Eksperimen Kelas B (Pratinjau Lokal)",
+              members: [
+                "Mahasiswa B1",
+                "Mahasiswa B2",
+                "Mahasiswa B3",
+                "Mahasiswa B4",
+                "Mahasiswa B5"
+              ]
+            }
+          ]
+        },
+        {
+          id: "C",
+          label: "Kelas C — Drs. Sunggoro Trirahardjo, M.Si., Psikolog.",
+          shortLabel: "Kelas C",
+          lecturer: "Drs. Sunggoro Trirahardjo, M.Si., Psikolog.",
+          active: false,
+          inactiveMessage: "Formulir untuk Kelas C (Drs. Sunggoro Trirahardjo, M.Si., Psikolog.) belum dibuka."
+        },
+        {
+          id: "D",
+          label: "Kelas D — Prof. Dr. Ratna Jatnika, MT",
+          shortLabel: "Kelas D",
+          lecturer: "Prof. Dr. Ratna Jatnika, MT",
+          active: false,
+          inactiveMessage: "Formulir untuk Kelas D (Prof. Dr. Ratna Jatnika, MT) belum dibuka."
+        },
+        {
+          id: "E",
+          label: "Kelas E — Prof. Dr. Fitri Ariyanti Abidin, M.Psi., Psikolog.",
+          shortLabel: "Kelas E",
+          lecturer: "Prof. Dr. Fitri Ariyanti Abidin, M.Psi., Psikolog.",
+          active: false,
+          inactiveMessage: "Formulir untuk Kelas E (Prof. Dr. Fitri Ariyanti Abidin, M.Psi., Psikolog.) belum dibuka."
+        },
+        {
+          id: "F",
+          label: "Kelas F — Dr. Nurul Wardhani, M.Pd., Psikolog.",
+          shortLabel: "Kelas F",
+          lecturer: "Dr. Nurul Wardhani, M.Pd., Psikolog.",
+          active: false,
+          inactiveMessage: "Formulir untuk Kelas F (Dr. Nurul Wardhani, M.Pd., Psikolog.) belum dibuka."
+        },
+        {
+          id: "G",
+          label: "Kelas G — Dr. Yanti Rubiyanti, M.Psi., Psikolog.",
+          shortLabel: "Kelas G",
+          lecturer: "Dr. Yanti Rubiyanti, M.Psi., Psikolog.",
+          active: false,
+          inactiveMessage: "Formulir untuk Kelas G (Dr. Yanti Rubiyanti, M.Psi., Psikolog.) belum dibuka."
+        },
+        {
+          id: "H",
+          label: "Kelas H — Julian Amriwijaya, M.Psi., Psikolog.",
+          shortLabel: "Kelas H",
+          lecturer: "Julian Amriwijaya, M.Psi., Psikolog.",
+          active: false,
+          inactiveMessage: "Formulir untuk Kelas H (Julian Amriwijaya, M.Psi., Psikolog.) belum dibuka."
         }
       ]
     },

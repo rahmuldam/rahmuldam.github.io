@@ -10,3 +10,4 @@ _quarto.yml.backup
 **/*.quarto_ipynb
 # Data mahasiswa & hasil peer assessment (privasi)
 peer_assessment_adaptasi/
+peer_assessment_eksperimen/

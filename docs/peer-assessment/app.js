@@ -106,9 +106,9 @@
   let gisWaitTimer = null;
 
   function createEmptyState() {
-    const activeClasses = CFG.CLASSES.filter((c) => c.active);
     return {
-      classId: activeClasses.length === 1 ? activeClasses[0].id : "",
+      classId: "",
+      sectionId: "",
       accessVerified: false,
       enteredAccessCode: "",
       userEmail: "",
@@ -119,14 +119,20 @@
       peerNames: [],
       startedAt: "",
       commitmentChecked: false,
+      courseFeedback: "",
       // ratings[targetId] = { B1: 0..3, ..., B8: 0..3 }
       ratings: {},
-      // overallScores[targetId] = 0..10
+      // overallScores[targetId] = { kontribusi: 0..5, ... }
       overallScores: {},
-      // itemNotes[peerName] = { B1: "...", ..., B8: "..." }
+      // itemNotes[peerName] = { B1: "...", ... }
       itemNotes: {},
       // diagnostics[peerName] = { alat_ukur_tesis: "Ya"|"Tidak", catatan_umum: "..." }
       diagnostics: {},
+      // Attention checker responses (silent flags, never mixed into item/MF-DPM scores)
+      attentionChecks: {
+        ac1: null,
+        ac2: null
+      },
       // MF-DPM pairwise comparison state
       mfdpmSignature: "",
       mfdpmPairs: [],
@@ -176,8 +182,80 @@
     return `${mins} menit ${rem} detik`;
   }
 
-  function getSelectedClass() {
+  function getSelectedCourse() {
     return CFG.CLASSES.find((c) => c.id === state.classId) || null;
+  }
+
+  function getSelectedClass() {
+    const course = getSelectedCourse();
+    if (!course) return null;
+    if (Array.isArray(course.sections) && course.sections.length > 0) {
+      const sec = course.sections.find((s) => s.id === state.sectionId);
+      if (!sec) return null;
+      return Object.assign({}, course, sec, {
+        id: `${course.id}:${sec.id}`,
+        courseId: course.id,
+        sectionId: sec.id,
+        label: `${course.label} — ${sec.shortLabel || sec.id}`,
+        fullLabel: `${course.label} — ${sec.label}`,
+        active: Boolean(course.active && sec.active)
+      });
+    }
+    return course;
+  }
+
+  function getClassItems(cls) {
+    return cls && Array.isArray(cls.items) && cls.items.length > 0 ? cls.items : CFG.ITEMS;
+  }
+
+  function getClassVignettes(cls) {
+    return cls && Array.isArray(cls.vignettes) && cls.vignettes.length > 0
+      ? cls.vignettes
+      : CFG.VIGNETTES;
+  }
+
+  function getClassVignetteContext(cls) {
+    return cls && cls.vignetteContext != null ? cls.vignetteContext : CFG.VIGNETTE_CONTEXT;
+  }
+
+  function shouldAskThesisScale(cls) {
+    return !cls || cls.askThesisScale !== false;
+  }
+
+  function getProjectLabel(cls) {
+    return (cls && cls.projectLabel) || "proyek adaptasi alat ukur";
+  }
+
+  function getGroupDetailLabel(cls) {
+    return (cls && cls.groupDetailLabel) || "Alat Ukur Kelompok";
+  }
+
+  function getItemRangeText(cls) {
+    const items = getClassItems(cls);
+    if (!items.length) return "B1–B8";
+    return `${items[0].id}–${items[items.length - 1].id}`;
+  }
+
+  function getAc1PeerIndex(totalPeers) {
+    return totalPeers >= 2 ? 2 : 1;
+  }
+
+  function getAc2PairIndex(totalPairs) {
+    return Math.max(1, Math.ceil(totalPairs / 2));
+  }
+
+  function getAcChoice(key) {
+    if (!state.attentionChecks || typeof state.attentionChecks !== "object") return null;
+    const val = state.attentionChecks[key];
+    return val === 0 || val === 1 || val === 2 || val === 3 ? val : null;
+  }
+
+  function setAcChoice(key, val) {
+    if (!state.attentionChecks || typeof state.attentionChecks !== "object") {
+      state.attentionChecks = { ac1: null, ac2: null };
+    }
+    state.attentionChecks[key] = val;
+    saveDraft();
   }
 
   function isLiveAuthMode(cls) {
@@ -225,7 +303,7 @@
   function getMfdpmDimensions(cls) {
     if (!cls || !cls.mfdpm) return [];
     if (cls.mfdpm.dimensions === "all_items") {
-      return CFG.ITEMS.map((item) => ({
+      return getClassItems(cls).map((item) => ({
         id: item.id,
         title: item.title,
         plainTitle: item.plainTitle || item.title
@@ -327,9 +405,14 @@
     saveDraft();
   }
 
-  function isMfdpmPairComplete(pairId, cls) {
+  function isMfdpmPairComplete(pairId, cls, pairIndexInPhase, totalPairs) {
     const dims = getMfdpmDimensions(cls);
-    return dims.every((d) => getMfdpmChoice(pairId, d.id) !== null);
+    const dimsOk = dims.every((d) => getMfdpmChoice(pairId, d.id) !== null);
+    if (!dimsOk) return false;
+    if (pairIndexInPhase && totalPairs && pairIndexInPhase === getAc2PairIndex(totalPairs)) {
+      return getAcChoice("ac2") !== null;
+    }
+    return true;
   }
 
   function decodeMfdpmCategory(catY) {
@@ -451,19 +534,21 @@
   }
 
   function buildSteps() {
+    const cls = getSelectedClass();
+    const vignettes = getClassVignettes(cls);
     const list = [
       { type: "identity", phase: "identity", label: "Identitas Penilai" },
       { type: "intro", phase: "intro", label: "Pengantar & Panduan Pengisian" }
     ];
-    CFG.VIGNETTES.forEach((v, idx) => {
+    vignettes.forEach((v, idx) => {
       list.push({
         type: "vignette",
         phase: "vignette",
         targetId: v.id,
         vignette: v,
         indexInPhase: idx + 1,
-        totalInPhase: CFG.VIGNETTES.length,
-        label: `Profil Kasus ${idx + 1} dari ${CFG.VIGNETTES.length} (${v.name})`
+        totalInPhase: vignettes.length,
+        label: `Profil Kasus ${idx + 1} dari ${vignettes.length} (${v.name})`
       });
     });
     const peers = getPeerNames();
@@ -486,7 +571,6 @@
         label: "Penilaian Diri Sendiri"
       });
     }
-    const cls = getSelectedClass();
     ensureMfdpmPairs(cls);
     if (isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0) {
       state.mfdpmPairs.forEach((pair, idx) => {
@@ -524,9 +608,14 @@
       if (!raw) return false;
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.state) return false;
-      const cls = CFG.CLASSES.find((c) => c.id === parsed.state.classId && c.active);
-      if (!cls) return false;
+      const course = CFG.CLASSES.find((c) => c.id === parsed.state.classId && c.active);
+      if (!course) return false;
       state = Object.assign(createEmptyState(), parsed.state);
+      const cls = getSelectedClass();
+      if (!cls || !cls.active) {
+        state = createEmptyState();
+        return false;
+      }
 
       if (!isLiveAuthMode(cls) && state.accessVerified) {
         const expected = String(cls.accessCode || "").trim().toLowerCase();
@@ -618,19 +707,27 @@
     saveDraft();
   }
 
-  function isTargetScoresComplete(targetId) {
+  function isTargetScoresComplete(targetId, cls) {
+    const activeCls = cls || getSelectedClass();
     return (
-      CFG.ITEMS.every((item) => getRating(targetId, item.id) !== null) &&
+      getClassItems(activeCls).every((item) => getRating(targetId, item.id) !== null) &&
       areAllAspectsComplete(targetId)
     );
   }
 
-  function isPeerComplete(peerName) {
-    const diag = getDiagnostic(peerName);
-    return (
-      isTargetScoresComplete(peerName) &&
-      (diag.alat_ukur_tesis === "Ya" || diag.alat_ukur_tesis === "Tidak")
-    );
+  function isPeerComplete(peerName, cls, indexInPhase, totalPeers) {
+    const activeCls = cls || getSelectedClass();
+    if (!isTargetScoresComplete(peerName, activeCls)) return false;
+    if (shouldAskThesisScale(activeCls)) {
+      const diag = getDiagnostic(peerName);
+      if (diag.alat_ukur_tesis !== "Ya" && diag.alat_ukur_tesis !== "Tidak") {
+        return false;
+      }
+    }
+    if (indexInPhase && totalPeers && indexInPhase === getAc1PeerIndex(totalPeers)) {
+      if (getAcChoice("ac1") === null) return false;
+    }
+    return true;
   }
 
   function updateHeaderAndProgress() {
@@ -717,6 +814,8 @@
 
   // --- STEP 1: IDENTITY, GOOGLE SIGN-IN, & CLASS ACCESS ---
   function renderIdentityStep() {
+    const course = getSelectedCourse();
+    const hasSections = Boolean(course && Array.isArray(course.sections) && course.sections.length > 0);
     const cls = getSelectedClass();
     const liveAuth = isLiveAuthMode(cls);
     const peers = getPeerNames();
@@ -728,27 +827,57 @@
       return `<option value="${escapeHtml(c.id)}" ${selected}>${escapeHtml(c.label + suffix)}</option>`;
     }).join("");
 
+    const sectionOptionsHtml = hasSections
+      ? course.sections
+          .map((sec) => {
+            const suffix = sec.active ? "" : " (Belum Dibuka)";
+            const selected = sec.id === state.sectionId ? "selected" : "";
+            return `<option value="${escapeHtml(sec.id)}" ${selected}>${escapeHtml(sec.label + suffix)}</option>`;
+          })
+          .join("")
+      : "";
+
     let bodyHtml = `
       <section class="card">
         <h2>1. Pilih Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
           ${
             liveAuth
-              ? "Pilih kelas, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
-              : "Silakan pilih kelas, masukkan kode akses dari dosen, lalu pilih kelompok dan nama Anda untuk menguji formulir penilaian."
+              ? "Pilih mata kuliah dan kelas, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
+              : "Silakan pilih mata kuliah dan kelas, masukkan kode akses dari dosen, lalu pilih kelompok dan nama Anda untuk menguji formulir penilaian."
           }
         </p>
 
         <div class="form-group">
-          <label for="select-class">Kelas / Mata Kuliah</label>
+          <label for="select-class">Mata Kuliah</label>
           <select id="select-class" ${isVerifyingAccess ? "disabled" : ""}>
-            <option value="">-- Pilih Kelas / Mata Kuliah --</option>
+            <option value="">-- Pilih Mata Kuliah --</option>
             ${classOptionsHtml}
           </select>
         </div>
+
+        ${
+          hasSections
+            ? `
+              <div class="form-group">
+                <label for="select-section">Kelas &amp; Dosen Pengampu</label>
+                <select id="select-section" ${isVerifyingAccess ? "disabled" : ""}>
+                  <option value="">-- Pilih Kelas --</option>
+                  ${sectionOptionsHtml}
+                </select>
+              </div>
+            `
+            : ""
+        }
     `;
 
-    if (cls && !cls.active) {
+    if (course && !course.active) {
+      bodyHtml += `
+        <div class="alert alert-warning">
+          ${escapeHtml(course.inactiveMessage || "Formulir untuk mata kuliah ini sedang ditutup atau belum dibuka.")}
+        </div>
+      `;
+    } else if (cls && !cls.active) {
       bodyHtml += `
         <div class="alert alert-warning">
           ${escapeHtml(cls.inactiveMessage || "Formulir untuk kelas ini sedang ditutup atau belum dibuka.")}
@@ -813,23 +942,25 @@
         } else {
           ensureMfdpmPairs(cls);
           const mfdpmCount = isMfdpmEnabled(cls) ? state.mfdpmPairs.length : 0;
-          const totalTargets = CFG.VIGNETTES.length + peers.length + 1 + mfdpmCount;
+          const vignettes = getClassVignettes(cls);
+          const vignetteNames = vignettes.map((v) => escapeHtml(v.name)).join(", ");
+          const totalTargets = vignettes.length + peers.length + 1 + mfdpmCount;
           bodyHtml += `
             <div class="alert alert-success">
-              Identitas dan kode akses terverifikasi untuk <strong>${escapeHtml(cls.label)}</strong>.
+              Identitas dan kode akses terverifikasi untuk <strong>${escapeHtml(cls.fullLabel || cls.label)}</strong>.
             </div>
 
             <div class="context-box">
               <strong>Nama:</strong> ${escapeHtml(state.raterName)}<br />
               <strong>Email:</strong> ${escapeHtml(state.userEmail)}<br />
               <strong>Kelompok:</strong> ${escapeHtml(state.groupId)}
-              ${scaleText ? `<br /><strong>Alat Ukur Kelompok:</strong> ${escapeHtml(scaleText)}` : ""}
+              ${scaleText ? `<br /><strong>${escapeHtml(getGroupDetailLabel(cls))}:</strong> ${escapeHtml(scaleText)}` : ""}
             </div>
 
             <div class="context-box">
               <strong>Ringkasan Target Penilaian (${totalTargets} bagian):</strong>
               <ul class="peer-preview-list">
-                <li><strong>3 Profil Kasus Singkat</strong> (Rina, Budi, Sari)</li>
+                <li><strong>${vignettes.length} Profil Kasus Singkat</strong> (${vignetteNames})</li>
                 <li><strong>${peers.length} Rekan Sekelompok:</strong> ${peers.map(escapeHtml).join(", ")}</li>
                 <li><strong>Penilaian Diri Sendiri:</strong> ${escapeHtml(state.raterName)}</li>
                 ${
@@ -908,7 +1039,7 @@
           bodyHtml += `
             ${
               grp.scale
-                ? `<div class="context-box"><strong>Alat Ukur Kelompok:</strong> ${escapeHtml(grp.scale)}</div>`
+                ? `<div class="context-box"><strong>${escapeHtml(getGroupDetailLabel(cls))}:</strong> ${escapeHtml(grp.scale)}</div>`
                 : ""
             }
             <div class="form-group">
@@ -964,6 +1095,28 @@
         render();
       }
     });
+
+    const selectSection = document.getElementById("select-section");
+    if (selectSection) {
+      selectSection.addEventListener("change", (e) => {
+        const newSectionId = e.target.value;
+        if (newSectionId !== state.sectionId) {
+          const keptClassId = state.classId;
+          const keptEmail = state.userEmail;
+          const keptGName = state.googleName;
+          state = createEmptyState();
+          state.classId = keptClassId;
+          state.sectionId = newSectionId;
+          if (googleIdToken) {
+            state.userEmail = keptEmail;
+            state.googleName = keptGName;
+          }
+          verifyFeedback = null;
+          saveDraft();
+          render();
+        }
+      });
+    }
 
     // Live Google Sign-In events
     if (cls && cls.active && liveAuth) {
@@ -1185,19 +1338,28 @@
   // --- STEP 2: INTRO & GUIDELINES ---
   function renderIntroStep() {
     const cls = getSelectedClass();
+    const items = getClassItems(cls);
+    const vignettes = getClassVignettes(cls);
+    const vignetteNames = vignettes.map((v) => escapeHtml(v.name)).join(", ");
+    const itemRange = getItemRangeText(cls);
+    const projectLabel = getProjectLabel(cls);
+    const detailLabel = getGroupDetailLabel(cls);
+    const askTesis = shouldAskThesisScale(cls);
     const scaleText = getGroupScaleText();
     const peers = getPeerNames();
     const mfdpmCount = isMfdpmEnabled(cls) ? state.mfdpmPairs.length : 0;
-    const totalTargets = CFG.VIGNETTES.length + peers.length + 1 + mfdpmCount;
+    const totalTargets = vignettes.length + peers.length + 1 + mfdpmCount;
 
-    const itemsSummaryHtml = CFG.ITEMS.map(
-      (item) => `
+    const itemsSummaryHtml = items
+      .map(
+        (item) => `
         <div class="intro-item-pill">
           <code>${escapeHtml(item.id)}</code>
           <span>${item.title}</span>
         </div>
       `
-    ).join("");
+      )
+      .join("");
 
     const html = `
       <section class="card">
@@ -1205,20 +1367,20 @@
         <div class="context-box">
           <strong>Penilai:</strong> ${escapeHtml(state.raterName)} (${escapeHtml(state.groupId)})
           ${state.userEmail ? `<br /><strong>Email:</strong> ${escapeHtml(state.userEmail)}` : ""}
-          ${scaleText ? `<br /><strong>Alat Ukur Kelompok:</strong> ${escapeHtml(scaleText)}` : ""}
+          ${scaleText ? `<br /><strong>${escapeHtml(detailLabel)}:</strong> ${escapeHtml(scaleText)}` : ""}
         </div>
 
         <div class="intro-block">
           <h3>Apa itu <em>Peer Assessment</em> dalam proyek ini?</h3>
           <p>
-            <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang proyek adaptasi alat ukur selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja nyata di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
+            <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang ${escapeHtml(projectLabel)} selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja nyata di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
           </p>
         </div>
 
         <div class="intro-block">
-          <h3>8 Butir Kontribusi yang Akan Dinilai</h3>
+          <h3>${items.length} Butir Kontribusi yang Akan Dinilai</h3>
           <p>
-            Anda akan menilai kontribusi pada <strong>8 tahap utama proyek (<code>B1–B8</code>)</strong> berikut:
+            Anda akan menilai kontribusi pada <strong>${items.length} tahap utama proyek (<code>${escapeHtml(itemRange)}</code>)</strong> berikut:
           </p>
           <div class="intro-items-grid">
             ${itemsSummaryHtml}
@@ -1234,9 +1396,9 @@
         <div class="intro-block">
           <h3>Alur Pengisian yang Akan Anda Lalui (${totalTargets} Bagian)</h3>
           <ol class="intro-list">
-            <li><strong>Menilai 3 Profil Kasus Fiktif</strong> (Rina, Budi, dan Sari) menggunakan rubrik <code>B1–B8</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
-            <li><strong>Menilai ${peers.length} Rekan Sekelompok Anda</strong> (${peers.map(escapeHtml).join(", ")}), mencakup rubrik <code>B1–B8</code> (+ catatan opsional tiap butir), penilaian umum 4 aspek (<code>0–5</code> bintang), serta 2 pertanyaan tambahan singkat.</li>
-            <li><strong>Menilai Kontribusi Diri Sendiri</strong> (${escapeHtml(state.raterName)}) menggunakan rubrik <code>B1–B8</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
+            <li><strong>Menilai ${vignettes.length} Profil Kasus Fiktif</strong> (${vignetteNames}) menggunakan rubrik <code>${escapeHtml(itemRange)}</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
+            <li><strong>Menilai ${peers.length} Rekan Sekelompok Anda</strong> (${peers.map(escapeHtml).join(", ")}), mencakup rubrik <code>${escapeHtml(itemRange)}</code> (+ catatan opsional tiap butir), penilaian umum 4 aspek (<code>0–5</code> bintang), serta ${askTesis ? "2 pertanyaan tambahan singkat" : "catatan umum opsional"}.</li>
+            <li><strong>Menilai Kontribusi Diri Sendiri</strong> (${escapeHtml(state.raterName)}) menggunakan rubrik <code>${escapeHtml(itemRange)}</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
             ${
               mfdpmCount > 0
                 ? `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri) untuk melihat kontribusi relatif antar-anggota pada tiap tahap proyek.</li>`
@@ -1247,9 +1409,9 @@
         </div>
 
         <div class="intro-block">
-          <h3>Mengapa Ada 3 Kasus Tokoh Fiktif?</h3>
+          <h3>Mengapa Ada ${vignettes.length} Kasus Tokoh Fiktif?</h3>
           <p>
-            Sebelum menilai rekan sekelompok, seluruh mahasiswa di kelas akan menilai <strong>3 tokoh fiktif yang sama (Rina, Budi, dan Sari)</strong> yang diceritakan berada dalam satu kelompok proyek bersama Anda. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong>, karena setiap orang bisa memiliki kecenderungan menilai yang lebih ketat atau lebih longgar. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka dan rubrik yang tersedia.
+            Sebelum menilai rekan sekelompok, seluruh mahasiswa di kelas akan menilai <strong>${vignettes.length} tokoh fiktif yang sama (${vignetteNames})</strong> yang diceritakan berada dalam satu kelompok proyek bersama Anda. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong>, karena setiap orang bisa memiliki kecenderungan menilai yang lebih ketat atau lebih longgar. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka dan rubrik yang tersedia.
           </p>
         </div>
 
@@ -1269,6 +1431,24 @@
 
     appRoot.innerHTML = html;
 
+    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catY = Number(btn.dataset.ac2Cat);
+        setAcChoice("ac2", catY);
+        const card = document.getElementById("mfdpm-card-ac2");
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById("mfdpm-err-ac2");
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
+            const sel = Number(b.dataset.ac2Cat) === catY;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
+    });
+
     document.getElementById("btn-prev").addEventListener("click", () => {
       currentStepIndex = 0;
       saveDraft();
@@ -1287,10 +1467,68 @@
     });
   }
 
+  // --- ATTENTION CHECKER 1 (BARS / PEER) ---
+  function renderAc1CardHtml() {
+    const currentVal = getAcChoice("ac1");
+    const acOptions = [
+      { score: 0, label: "Tidak berkontribusi" },
+      { score: 1, label: "Kontribusi terbatas" },
+      { score: 2, label: "Kontribusi sesuai porsi" },
+      { score: 3, label: "Kontribusi melampaui porsi" }
+    ];
+
+    const optionsHtml = acOptions
+      .map((opt) => {
+        const isChecked = currentVal === opt.score;
+        return `
+          <label class="option-card ${isChecked ? "selected" : ""}">
+            <input
+              type="radio"
+              name="rate_ac1"
+              value="${opt.score}"
+              data-ac="ac1"
+              ${isChecked ? "checked" : ""}
+            />
+            <div class="option-body">
+              <div class="option-top">
+                <span class="score-pill">Skor ${opt.score}</span>
+                <span class="option-label">${escapeHtml(opt.label)}</span>
+              </div>
+              <p class="option-desc">Pilih opsi ini hanya jika diminta pada instruksi pemeriksaan perhatian di atas.</p>
+            </div>
+          </label>
+        `;
+      })
+      .join("");
+
+    return `
+      <article class="item-card" id="card-ac1">
+        <div class="item-header">
+          <span class="item-code">PP</span>
+          <h3 class="item-title">Pemeriksaan Perhatian</h3>
+        </div>
+        <p class="card-lead" style="margin-bottom: 0.75rem;">
+          Untuk memastikan Anda membaca setiap butir dengan cermat, silakan pilih <strong>Kontribusi sesuai porsi (Skor 2)</strong> pada baris ini.
+        </p>
+        <div class="options-grid">
+          ${optionsHtml}
+        </div>
+        <div class="item-error-msg hidden" id="err-ac1">
+          Pilih salah satu opsi untuk melanjutkan.
+        </div>
+      </article>
+    `;
+  }
+
   // --- SHARED RUBRIC ITEMS RENDERER ---
   function renderRubricItemsHtml(targetId, options) {
     const withNotes = Boolean(options && options.withNotes);
-    return CFG.ITEMS.map((item) => {
+    const includeAc1 = Boolean(options && options.includeAc1);
+    const cls = getSelectedClass();
+    const items = getClassItems(cls);
+    const ac1InsertAfterIdx = Math.max(0, Math.floor(items.length / 2) - 1);
+
+    return items.map((item, idx) => {
       const currentVal = getRating(targetId, item.id);
       const noteVal = withNotes ? getItemNote(targetId, item.id) : "";
       const noteOpen = Boolean(noteVal.trim());
@@ -1347,7 +1585,7 @@
         `
         : "";
 
-      return `
+      const cardHtml = `
         <article class="item-card" id="card-${escapeHtml(item.id)}" data-item-card="${escapeHtml(item.id)}">
           <div class="item-header">
             <span class="item-code">${escapeHtml(item.id)}</span>
@@ -1362,6 +1600,11 @@
           ${noteHtml}
         </article>
       `;
+
+      if (includeAc1 && idx === ac1InsertAfterIdx) {
+        return cardHtml + renderAc1CardHtml();
+      }
+      return cardHtml;
     }).join("");
   }
 
@@ -1454,6 +1697,22 @@
       });
     });
 
+    appRoot.querySelectorAll('input[type="radio"][data-ac="ac1"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        const score = Number(e.target.value);
+        setAcChoice("ac1", score);
+        const card = document.getElementById("card-ac1");
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById("err-ac1");
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll(".option-card").forEach((lbl) => {
+            lbl.classList.toggle("selected", lbl.contains(e.target));
+          });
+        }
+      });
+    });
+
     appRoot.querySelectorAll("[data-star-val]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const aspectId = btn.dataset.starAspect;
@@ -1512,9 +1771,12 @@
     });
   }
 
-  function validateRubricAndOverallStep(targetId) {
+  function validateRubricAndOverallStep(targetId, options) {
+    const cls = getSelectedClass();
+    const items = getClassItems(cls);
+    const includeAc1 = Boolean(options && options.includeAc1);
     let firstMissingEl = null;
-    CFG.ITEMS.forEach((item) => {
+    items.forEach((item) => {
       const card = document.getElementById(`card-${item.id}`);
       const err = document.getElementById(`err-${item.id}`);
       const ok = getRating(targetId, item.id) !== null;
@@ -1522,6 +1784,15 @@
       if (err) err.classList.toggle("hidden", ok);
       if (!ok && !firstMissingEl) firstMissingEl = card;
     });
+
+    if (includeAc1) {
+      const acCard = document.getElementById("card-ac1");
+      const acErr = document.getElementById("err-ac1");
+      const acOk = getAcChoice("ac1") !== null;
+      if (acCard) acCard.classList.toggle("item-invalid", !acOk);
+      if (acErr) acErr.classList.toggle("hidden", acOk);
+      if (!acOk && !firstMissingEl) firstMissingEl = acCard;
+    }
 
     (CFG.GENERAL_ASPECTS || []).forEach((asp) => {
       const ok = getAspectScore(targetId, asp.id) !== null;
@@ -1537,6 +1808,9 @@
 
   // --- STEP 3: ANCHORING VIGNETTE ---
   function renderVignetteStep(step) {
+    const cls = getSelectedClass();
+    const itemRange = getItemRangeText(cls);
+    const vignetteContext = getClassVignetteContext(cls);
     const v = step.vignette;
     const paragraphsHtml = (v.paragraphs || [v.story])
       .map((p) => `<p>${p}</p>`)
@@ -1544,8 +1818,8 @@
 
     const html = `
       ${
-        CFG.VIGNETTE_CONTEXT
-          ? `<div class="vignette-context-card">${CFG.VIGNETTE_CONTEXT}</div>`
+        vignetteContext
+          ? `<div class="vignette-context-card">${vignetteContext}</div>`
           : ""
       }
 
@@ -1565,7 +1839,7 @@
       </div>
 
       <p class="card-lead" style="margin-bottom: 0.9rem;">
-        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap tahap proyek (<code>B1–B8</code>) dan penilaian secara umum (<code>0–5</code> bintang).
+        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap tahap proyek (<code>${escapeHtml(itemRange)}</code>) dan penilaian secara umum (<code>0–5</code> bintang).
       </p>
 
       ${renderRubricItemsHtml(v.id, { withNotes: false })}
@@ -1595,6 +1869,24 @@
       btnToggle.textContent = storyCollapsed ? "Tampilkan Cerita" : "Sembunyikan Cerita";
     });
 
+    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catY = Number(btn.dataset.ac2Cat);
+        setAcChoice("ac2", catY);
+        const card = document.getElementById("mfdpm-card-ac2");
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById("mfdpm-err-ac2");
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
+            const sel = Number(b.dataset.ac2Cat) === catY;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
+    });
+
     document.getElementById("btn-prev").addEventListener("click", () => {
       currentStepIndex -= 1;
       saveDraft();
@@ -1607,7 +1899,7 @@
       const alertEl = document.getElementById("step-alert");
       if (missingEl) {
         alertEl.textContent =
-          "Mohon lengkapi semua butir (B1–B8) dan penilaian secara umum (0–5 bintang) sebelum melanjutkan.";
+          `Mohon lengkapi semua butir (${itemRange}) dan penilaian secara umum (0–5 bintang) sebelum melanjutkan.`;
         alertEl.classList.remove("hidden");
         missingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -1621,33 +1913,18 @@
 
   // --- STEP 4: PEER ASSESSMENT ---
   function renderPeerStep(step) {
+    const cls = getSelectedClass();
+    const askTesis = shouldAskThesisScale(cls);
+    const itemRange = getItemRangeText(cls);
+    const projectLabel = getProjectLabel(cls);
+    const includeAc1 = step.indexInPhase === getAc1PeerIndex(step.totalInPhase);
     const peerName = step.peerName;
     const scaleRaw = getGroupScaleText();
     const diag = getDiagnostic(peerName);
     const scaleText = scaleRaw ? ` (${scaleRaw})` : "";
 
-    const html = `
-      <div class="target-banner">
-        <div class="target-kicker">Penilaian Rekan Sekelompok (${step.indexInPhase} dari ${step.totalInPhase})</div>
-        <h2>${escapeHtml(peerName)}</h2>
-        <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
-      </div>
-
-      <p class="card-lead" style="margin-bottom: 0.9rem;">
-        Nilailah kontribusi substantif <strong>${escapeHtml(peerName)}</strong> pada setiap tahap proyek.
-        Jika ada hal penting yang tidak tertangkap oleh rubrik, Anda dapat menambahkan catatan opsional pada masing-masing butir.
-      </p>
-
-      ${renderRubricItemsHtml(peerName, { withNotes: true })}
-
-      ${renderOverallScoreHtml(
-        peerName,
-        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(peerName)}</strong> pada keempat aspek berikut:`
-      )}
-
-      <section class="diagnostic-card" id="card-diag-tesis">
-        <h3>Pertanyaan Tambahan untuk ${escapeHtml(peerName)}</h3>
-
+    const tesisQuestionHtml = askTesis
+      ? `
         <div class="form-group">
           <label>
             1. Apakah alat ukur yang diadaptasi kelompok${scaleRaw ? ` (<em>${escapeHtml(scaleRaw)}</em>)` : ""} merupakan alat ukur untuk tesis <strong>${escapeHtml(peerName)}</strong>?
@@ -1666,14 +1943,44 @@
             Mohon pilih Ya atau Tidak.
           </div>
         </div>
+      `
+      : "";
+
+    const catatanLabel = askTesis
+      ? `2. Catatan atau gambaran umum mengenai ${escapeHtml(peerName)}`
+      : `Catatan atau gambaran umum mengenai ${escapeHtml(peerName)}`;
+
+    const html = `
+      <div class="target-banner">
+        <div class="target-kicker">Penilaian Rekan Sekelompok (${step.indexInPhase} dari ${step.totalInPhase})</div>
+        <h2>${escapeHtml(peerName)}</h2>
+        <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
+      </div>
+
+      <p class="card-lead" style="margin-bottom: 0.9rem;">
+        Nilailah kontribusi substantif <strong>${escapeHtml(peerName)}</strong> pada setiap tahap proyek.
+        Jika ada hal penting yang tidak tertangkap oleh rubrik, Anda dapat menambahkan catatan opsional pada masing-masing butir.
+      </p>
+
+      ${renderRubricItemsHtml(peerName, { withNotes: true, includeAc1: includeAc1 })}
+
+      ${renderOverallScoreHtml(
+        peerName,
+        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(peerName)}</strong> pada keempat aspek berikut:`
+      )}
+
+      <section class="diagnostic-card" id="card-diag-tesis">
+        <h3>${askTesis ? "Pertanyaan Tambahan" : "Catatan Tambahan"} untuk ${escapeHtml(peerName)}</h3>
+
+        ${tesisQuestionHtml}
 
         <div class="form-group" style="margin-bottom: 0;">
           <label for="input-catatan-umum">
-            2. Catatan atau gambaran umum mengenai ${escapeHtml(peerName)} <span style="font-weight:400; color: var(--text-muted);">(opsional)</span>
+            ${catatanLabel} <span style="font-weight:400; color: var(--text-muted);">(opsional)</span>
           </label>
           <textarea
             id="input-catatan-umum"
-            placeholder="Anda bisa menuliskan contoh konkret kontribusi atau kendala kerja sama dengan rekan ini (jika ada), bagaimana perilaku-perilaku tertentu atau perubahan sikap rekan Anda selama mengerjakan proyek adaptasi, dan lain-lain..."
+            placeholder="Anda bisa menuliskan contoh konkret kontribusi atau kendala kerja sama dengan rekan ini (jika ada), bagaimana perilaku-perilaku tertentu atau perubahan sikap rekan Anda selama mengerjakan ${escapeHtml(projectLabel)}, dan lain-lain..."
           >${escapeHtml(diag.catatan_umum)}</textarea>
         </div>
       </section>
@@ -1689,21 +1996,41 @@
     appRoot.innerHTML = html;
     bindRubricAndOverallInteractions(peerName);
 
-    appRoot.querySelectorAll('input[name="diag_tesis"]').forEach((radio) => {
-      radio.addEventListener("change", (e) => {
-        setDiagnostic(peerName, "alat_ukur_tesis", e.target.value);
-        const card = document.getElementById("card-diag-tesis");
-        card.classList.remove("item-invalid");
-        document.getElementById("err-diag-tesis").classList.add("hidden");
-        appRoot.querySelectorAll(".yn-option").forEach((lbl) => {
-          lbl.classList.toggle("selected", lbl.contains(e.target));
+    if (askTesis) {
+      appRoot.querySelectorAll('input[name="diag_tesis"]').forEach((radio) => {
+        radio.addEventListener("change", (e) => {
+          setDiagnostic(peerName, "alat_ukur_tesis", e.target.value);
+          const card = document.getElementById("card-diag-tesis");
+          card.classList.remove("item-invalid");
+          document.getElementById("err-diag-tesis").classList.add("hidden");
+          appRoot.querySelectorAll(".yn-option").forEach((lbl) => {
+            lbl.classList.toggle("selected", lbl.contains(e.target));
+          });
         });
       });
-    });
+    }
 
     const taUmum = document.getElementById("input-catatan-umum");
     taUmum.addEventListener("input", (e) => {
       setDiagnostic(peerName, "catatan_umum", e.target.value);
+    });
+
+    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catY = Number(btn.dataset.ac2Cat);
+        setAcChoice("ac2", catY);
+        const card = document.getElementById("mfdpm-card-ac2");
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById("mfdpm-err-ac2");
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
+            const sel = Number(b.dataset.ac2Cat) === catY;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
     });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
@@ -1714,20 +2041,23 @@
     });
 
     document.getElementById("btn-next").addEventListener("click", () => {
-      let firstMissingEl = validateRubricAndOverallStep(peerName);
-      const currentDiag = getDiagnostic(peerName);
-      const tesisOk =
-        currentDiag.alat_ukur_tesis === "Ya" || currentDiag.alat_ukur_tesis === "Tidak";
-      const diagCard = document.getElementById("card-diag-tesis");
-      const diagErr = document.getElementById("err-diag-tesis");
-      diagCard.classList.toggle("item-invalid", !tesisOk);
-      diagErr.classList.toggle("hidden", tesisOk);
-      if (!tesisOk && !firstMissingEl) firstMissingEl = diagCard;
+      let firstMissingEl = validateRubricAndOverallStep(peerName, { includeAc1: includeAc1 });
+      if (askTesis) {
+        const currentDiag = getDiagnostic(peerName);
+        const tesisOk =
+          currentDiag.alat_ukur_tesis === "Ya" || currentDiag.alat_ukur_tesis === "Tidak";
+        const diagCard = document.getElementById("card-diag-tesis");
+        const diagErr = document.getElementById("err-diag-tesis");
+        diagCard.classList.toggle("item-invalid", !tesisOk);
+        diagErr.classList.toggle("hidden", tesisOk);
+        if (!tesisOk && !firstMissingEl) firstMissingEl = diagCard;
+      }
 
       const alertEl = document.getElementById("step-alert");
       if (firstMissingEl) {
-        alertEl.textContent =
-          "Mohon lengkapi semua bagian wajib (B1–B8, penilaian umum 0–5 bintang, dan pertanyaan alat ukur tesis) sebelum melanjutkan.";
+        alertEl.textContent = askTesis
+          ? `Mohon lengkapi semua bagian wajib (${itemRange}, penilaian umum 0–5 bintang, dan pertanyaan alat ukur tesis) sebelum melanjutkan.`
+          : `Mohon lengkapi semua bagian wajib (${itemRange} dan penilaian umum 0–5 bintang) sebelum melanjutkan.`;
         alertEl.classList.remove("hidden");
         firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -1743,6 +2073,8 @@
   // --- STEP 5: SELF ASSESSMENT (Neutral, without reflection/diagnostic disclaimer) ---
   function renderSelfStep(step) {
     const cls = getSelectedClass();
+    const itemRange = getItemRangeText(cls);
+    const projectLabel = getProjectLabel(cls);
     const hasMfdpm = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
     const scaleRaw = getGroupScaleText();
     const scaleText = scaleRaw ? ` (${scaleRaw})` : "";
@@ -1755,7 +2087,7 @@
       </div>
 
       <p class="card-lead" style="margin-bottom: 0.9rem;">
-        Nilailah kontribusi substantif Anda sendiri pada setiap tahap proyek adaptasi alat ukur berdasarkan rubrik berikut.
+        Nilailah kontribusi substantif Anda sendiri pada setiap tahap ${escapeHtml(projectLabel)} berdasarkan rubrik berikut.
       </p>
 
       ${renderRubricItemsHtml(step.targetId, { withNotes: false })}
@@ -1776,6 +2108,24 @@
     appRoot.innerHTML = html;
     bindRubricAndOverallInteractions(step.targetId);
 
+    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catY = Number(btn.dataset.ac2Cat);
+        setAcChoice("ac2", catY);
+        const card = document.getElementById("mfdpm-card-ac2");
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById("mfdpm-err-ac2");
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
+            const sel = Number(b.dataset.ac2Cat) === catY;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
+    });
+
     document.getElementById("btn-prev").addEventListener("click", () => {
       currentStepIndex -= 1;
       saveDraft();
@@ -1788,7 +2138,7 @@
       const alertEl = document.getElementById("step-alert");
       if (missingEl) {
         alertEl.textContent =
-          "Mohon lengkapi semua butir (B1–B8) dan penilaian secara umum (0–5 bintang) sebelum melanjutkan.";
+          `Mohon lengkapi semua butir (${itemRange}) dan penilaian secara umum (0–5 bintang) sebelum melanjutkan.`;
         alertEl.classList.remove("hidden");
         missingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -1800,11 +2150,60 @@
     });
   }
 
+  // --- ATTENTION CHECKER 2 (MF-DPM) ---
+  function renderAc2CardHtml() {
+    const chosen = getAcChoice("ac2");
+    const acOptions = [
+      { catY: 3, pts: "3 – 0", subDesktop: "Pilih 3 – 0", subMobile: "3 – 0" },
+      { catY: 2, pts: "2 – 1", subDesktop: "Pilih 2 – 1", subMobile: "2 – 1" },
+      { catY: 1, pts: "1 – 2", subDesktop: "Pilih 1 – 2", subMobile: "1 – 2" },
+      { catY: 0, pts: "0 – 3", subDesktop: "Pilih 0 – 3", subMobile: "0 – 3" }
+    ];
+
+    const btnsHtml = acOptions
+      .map((o) => {
+        const sel = chosen === o.catY;
+        return `
+          <button
+            type="button"
+            class="mfdpm-btn ${sel ? "selected" : ""}"
+            data-ac2-cat="${o.catY}"
+            aria-pressed="${sel ? "true" : "false"}"
+          >
+            <span class="mfdpm-pts">${o.pts}</span>
+            <span class="mfdpm-sub mfdpm-sub-desktop">${escapeHtml(o.subDesktop)}</span>
+            <span class="mfdpm-sub mfdpm-sub-mobile">${escapeHtml(o.subMobile)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    return `
+      <article class="mfdpm-card" id="mfdpm-card-ac2">
+        <div class="item-header">
+          <span class="item-code">PP</span>
+          <h3 class="item-title">Pemeriksaan Perhatian</h3>
+        </div>
+        <p class="card-lead" style="margin-bottom: 0.65rem;">
+          Untuk memastikan Anda membaca dengan cermat, silakan pilih <strong>1 – 2</strong> pada baris ini.
+        </p>
+        <div class="mfdpm-choices" role="group" aria-label="Pemeriksaan perhatian: pilih 1 – 2">
+          ${btnsHtml}
+        </div>
+        <div class="item-error-msg hidden" id="mfdpm-err-ac2">
+          Pilih salah satu tombol untuk melanjutkan.
+        </div>
+      </article>
+    `;
+  }
+
   // --- STEP 6: MF-DPM PAIRWISE 3-POINT ALLOCATION ---
   function renderMfdpmStep(step) {
     const cls = getSelectedClass();
     const pair = step.pair;
     const dims = getMfdpmDimensions(cls);
+    const includeAc2 = step.indexInPhase === getAc2PairIndex(step.totalInPhase);
+    const ac2InsertAfterIdx = Math.min(1, Math.max(0, dims.length - 1));
     const allMembers = [state.raterName, ...getPeerNames()];
     const shortLeft = formatShortLabel(pair.left, allMembers);
     const shortRight = formatShortLabel(pair.right, allMembers);
@@ -1812,7 +2211,7 @@
     const rightBadge = pair.right === state.raterName ? '<span class="self-badge">Anda</span>' : "";
 
     const cardsHtml = dims
-      .map((dim) => {
+      .map((dim, idx) => {
         const chosen = getMfdpmChoice(pair.id, dim.id);
         const options = [
           {
@@ -1861,7 +2260,7 @@
           })
           .join("");
 
-        return `
+        const cardHtml = `
           <article class="mfdpm-card" id="mfdpm-card-${escapeHtml(dim.id)}">
             <div class="item-header">
               <span class="item-code">${escapeHtml(dim.id)}</span>
@@ -1875,6 +2274,11 @@
             </div>
           </article>
         `;
+
+        if (includeAc2 && idx === ac2InsertAfterIdx) {
+          return cardHtml + renderAc2CardHtml();
+        }
+        return cardHtml;
       })
       .join("");
 
@@ -1936,6 +2340,24 @@
       });
     });
 
+    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catY = Number(btn.dataset.ac2Cat);
+        setAcChoice("ac2", catY);
+        const card = document.getElementById("mfdpm-card-ac2");
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById("mfdpm-err-ac2");
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
+            const sel = Number(b.dataset.ac2Cat) === catY;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
+    });
+
     document.getElementById("btn-prev").addEventListener("click", () => {
       currentStepIndex -= 1;
       saveDraft();
@@ -1954,10 +2376,19 @@
         if (!ok && !firstMissingEl) firstMissingEl = card;
       });
 
+      if (includeAc2) {
+        const acCard = document.getElementById("mfdpm-card-ac2");
+        const acErr = document.getElementById("mfdpm-err-ac2");
+        const acOk = getAcChoice("ac2") !== null;
+        if (acCard) acCard.classList.toggle("item-invalid", !acOk);
+        if (acErr) acErr.classList.toggle("hidden", acOk);
+        if (!acOk && !firstMissingEl) firstMissingEl = acCard;
+      }
+
       const alertEl = document.getElementById("step-alert");
       if (firstMissingEl) {
         alertEl.textContent =
-          "Mohon pilih pembagian 3 poin untuk seluruh tahap sebelum melanjutkan.";
+          "Mohon pilih pembagian 3 poin untuk seluruh bagian sebelum melanjutkan.";
         alertEl.classList.remove("hidden");
         firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -1979,7 +2410,7 @@
 
     steps.forEach((s, idx) => {
       if (s.type === "vignette") {
-        const ok = isTargetScoresComplete(s.targetId);
+        const ok = isTargetScoresComplete(s.targetId, cls);
         if (!ok) allComplete = false;
         rows.push({
           idx,
@@ -1988,7 +2419,7 @@
           ok
         });
       } else if (s.type === "peer") {
-        const ok = isPeerComplete(s.targetId);
+        const ok = isPeerComplete(s.targetId, cls, s.indexInPhase, s.totalInPhase);
         if (!ok) allComplete = false;
         rows.push({
           idx,
@@ -1997,7 +2428,7 @@
           ok
         });
       } else if (s.type === "self") {
-        const ok = isTargetScoresComplete(s.targetId);
+        const ok = isTargetScoresComplete(s.targetId, cls);
         if (!ok) allComplete = false;
         rows.push({
           idx,
@@ -2006,7 +2437,7 @@
           ok
         });
       } else if (s.type === "mfdpm") {
-        const ok = isMfdpmPairComplete(s.pairId, cls);
+        const ok = isMfdpmPairComplete(s.pairId, cls, s.indexInPhase, s.totalInPhase);
         if (!ok) allComplete = false;
         rows.push({
           idx,
@@ -2101,9 +2532,20 @@
             ${isSubmitting ? "disabled" : ""}
           />
           <span>
-            Saya menyatakan bahwa seluruh penilaian yang saya isikan dilakukan dengan <strong>sungguh-sungguh, jujur, dan asertif</strong> sesuai pengamatan saya selama proyek adaptasi alat ukur berlangsung.
+            Saya menyatakan bahwa seluruh penilaian yang saya isikan dilakukan dengan <strong>sungguh-sungguh, jujur, dan asertif</strong> sesuai pengamatan saya selama ${escapeHtml(getProjectLabel(cls))} berlangsung.
           </span>
         </label>
+
+        <div class="form-group" style="margin-top: 1rem;">
+          <label for="input-course-feedback">
+            Komentar atau masukan <span style="font-weight:400; color: var(--text-muted);">(opsional)</span>
+          </label>
+          <textarea
+            id="input-course-feedback"
+            placeholder="Anda dapat menuliskan masukan terkait formulir peer assessment ini, kendala pengisian, atau saran untuk proses perkuliahan dan proyek kelompok ke depannya (jika ada)..."
+            ${isSubmitting ? "disabled" : ""}
+          >${escapeHtml(state.courseFeedback || "")}</textarea>
+        </div>
 
         ${reauthBanner}
 
@@ -2168,6 +2610,32 @@
       );
     });
 
+    const taFeedback = document.getElementById("input-course-feedback");
+    if (taFeedback) {
+      taFeedback.addEventListener("input", (e) => {
+        state.courseFeedback = e.target.value;
+        saveDraft();
+      });
+    }
+
+    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const catY = Number(btn.dataset.ac2Cat);
+        setAcChoice("ac2", catY);
+        const card = document.getElementById("mfdpm-card-ac2");
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById("mfdpm-err-ac2");
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
+            const sel = Number(b.dataset.ac2Cat) === catY;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
+    });
+
     document.getElementById("btn-prev").addEventListener("click", () => {
       if (isSubmitting) return;
       currentStepIndex -= 1;
@@ -2182,6 +2650,9 @@
   // --- BUILD PAYLOAD FOR APPS SCRIPT ---
   function buildSubmissionPayload() {
     const cls = getSelectedClass();
+    const items = getClassItems(cls);
+    const vignettes = getClassVignettes(cls);
+    const askTesis = shouldAskThesisScale(cls);
     const submittedAt = new Date().toISOString();
     const startedAt = state.startedAt || submittedAt;
     const durasiDetik = Math.max(
@@ -2190,92 +2661,93 @@
     );
     const rows = [];
 
-    // 1. Vignettes (V1, V2, V3)
-    CFG.VIGNETTES.forEach((v) => {
-      const r = state.ratings[v.id] || {};
-      rows.push({
-        penilai: state.raterName,
-        yang_dinilai: v.id,
-        kelompok: "Vignette",
-        jenis_target: "Vignette",
-        B1: r.B1,
-        B2: r.B2,
-        B3: r.B3,
-        B4: r.B4,
-        B5: r.B5,
-        B6: r.B6,
-        B7: r.B7,
-        B8: r.B8,
-        umum_kontribusi: getAspectScore(v.id, "kontribusi"),
-        umum_kualitas: getAspectScore(v.id, "kualitas"),
-        umum_ketepatan_waktu: getAspectScore(v.id, "ketepatan_waktu"),
-        umum_kolaborasi: getAspectScore(v.id, "kolaborasi")
+    const buildScoreFields = (targetId) => {
+      const r = state.ratings[targetId] || {};
+      const obj = {};
+      items.forEach((item) => {
+        obj[item.id] = r[item.id];
       });
+      return obj;
+    };
+
+    // 1. Vignettes (V1, V2, V3)
+    vignettes.forEach((v) => {
+      rows.push(
+        Object.assign(
+          {
+            penilai: state.raterName,
+            yang_dinilai: v.id,
+            kelompok: "Vignette",
+            jenis_target: "Vignette"
+          },
+          buildScoreFields(v.id),
+          {
+            umum_kontribusi: getAspectScore(v.id, "kontribusi"),
+            umum_kualitas: getAspectScore(v.id, "kualitas"),
+            umum_ketepatan_waktu: getAspectScore(v.id, "ketepatan_waktu"),
+            umum_kolaborasi: getAspectScore(v.id, "kolaborasi")
+          }
+        )
+      );
     });
 
     // 2. Peers
     const peers = getPeerNames();
     const diagnostics = [];
     peers.forEach((peerName) => {
-      const r = state.ratings[peerName] || {};
-      rows.push({
-        penilai: state.raterName,
-        yang_dinilai: peerName,
-        kelompok: state.groupId,
-        jenis_target: "Peer",
-        B1: r.B1,
-        B2: r.B2,
-        B3: r.B3,
-        B4: r.B4,
-        B5: r.B5,
-        B6: r.B6,
-        B7: r.B7,
-        B8: r.B8,
-        umum_kontribusi: getAspectScore(peerName, "kontribusi"),
-        umum_kualitas: getAspectScore(peerName, "kualitas"),
-        umum_ketepatan_waktu: getAspectScore(peerName, "ketepatan_waktu"),
-        umum_kolaborasi: getAspectScore(peerName, "kolaborasi")
-      });
+      rows.push(
+        Object.assign(
+          {
+            penilai: state.raterName,
+            yang_dinilai: peerName,
+            kelompok: state.groupId,
+            jenis_target: "Peer"
+          },
+          buildScoreFields(peerName),
+          {
+            umum_kontribusi: getAspectScore(peerName, "kontribusi"),
+            umum_kualitas: getAspectScore(peerName, "kualitas"),
+            umum_ketepatan_waktu: getAspectScore(peerName, "ketepatan_waktu"),
+            umum_kolaborasi: getAspectScore(peerName, "kolaborasi")
+          }
+        )
+      );
 
       const d = getDiagnostic(peerName);
       const n = state.itemNotes[peerName] || {};
-      diagnostics.push({
+      const diagObj = {
         kelompok: state.groupId,
         penilai: state.raterName,
         yang_dinilai: peerName,
-        alat_ukur_tesis: d.alat_ukur_tesis || "",
-        catatan_umum: (d.catatan_umum || "").trim(),
-        catatan_B1: (n.B1 || "").trim(),
-        catatan_B2: (n.B2 || "").trim(),
-        catatan_B3: (n.B3 || "").trim(),
-        catatan_B4: (n.B4 || "").trim(),
-        catatan_B5: (n.B5 || "").trim(),
-        catatan_B6: (n.B6 || "").trim(),
-        catatan_B7: (n.B7 || "").trim(),
-        catatan_B8: (n.B8 || "").trim()
+        catatan_umum: (d.catatan_umum || "").trim()
+      };
+      if (askTesis) {
+        diagObj.alat_ukur_tesis = d.alat_ukur_tesis || "";
+      }
+      items.forEach((item) => {
+        diagObj[`catatan_${item.id}`] = (n[item.id] || "").trim();
       });
+      diagnostics.push(diagObj);
     });
 
     // 3. Self
-    const rSelf = state.ratings[state.raterName] || {};
-    rows.push({
-      penilai: state.raterName,
-      yang_dinilai: state.raterName,
-      kelompok: state.groupId,
-      jenis_target: "Self",
-      B1: rSelf.B1,
-      B2: rSelf.B2,
-      B3: rSelf.B3,
-      B4: rSelf.B4,
-      B5: rSelf.B5,
-      B6: rSelf.B6,
-      B7: rSelf.B7,
-      B8: rSelf.B8,
-      umum_kontribusi: getAspectScore(state.raterName, "kontribusi"),
-      umum_kualitas: getAspectScore(state.raterName, "kualitas"),
-      umum_ketepatan_waktu: getAspectScore(state.raterName, "ketepatan_waktu"),
-      umum_kolaborasi: getAspectScore(state.raterName, "kolaborasi")
-    });
+    rows.push(
+      Object.assign(
+        {
+          penilai: state.raterName,
+          yang_dinilai: state.raterName,
+          kelompok: state.groupId,
+          jenis_target: "Self"
+        },
+        buildScoreFields(state.raterName),
+        {
+          umum_kontribusi: getAspectScore(state.raterName, "kontribusi"),
+          umum_kualitas: getAspectScore(state.raterName, "kualitas"),
+          umum_ketepatan_waktu: getAspectScore(state.raterName, "ketepatan_waktu"),
+          umum_kolaborasi: getAspectScore(state.raterName, "kolaborasi")
+        }
+      )
+    );
 
     // 4. MF-DPM Pairwise 3-point allocations
     const mfdpmRows = [];
@@ -2303,6 +2775,17 @@
       });
     }
 
+    const ac1Resp = getAcChoice("ac1");
+    const ac2Resp = getAcChoice("ac2");
+    const attentionChecks = {
+      ac1_resp: ac1Resp,
+      ac1_expected: 2,
+      ac1_pass: ac1Resp === 2,
+      ac2_resp: ac2Resp,
+      ac2_expected: 1,
+      ac2_pass: ac2Resp === 1
+    };
+
     return {
       action: "submit",
       classId: cls ? cls.id : state.classId,
@@ -2317,7 +2800,9 @@
       durasiDetik: durasiDetik,
       rows: rows,
       diagnostics: diagnostics,
-      mfdpm: mfdpmRows
+      mfdpm: mfdpmRows,
+      attentionChecks: attentionChecks,
+      komentarMasukan: (state.courseFeedback || "").trim()
     };
   }
 
