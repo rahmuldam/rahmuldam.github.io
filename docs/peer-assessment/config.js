@@ -13,8 +13,8 @@
  */
 
 window.PEER_ASSESSMENT_CONFIG = {
-  siteTitle: "Peer Assessment Proyek Adaptasi Alat Ukur",
-  siteSubtitle: "Penilaian Kontribusi Substantif Anggota Kelompok",
+  siteTitle: "Peer Assessment Proyek Kelompok",
+  siteSubtitle: "Penilaian Kontribusi Anggota Kelompok",
 
   // Tempel Google OAuth 2.0 Client ID (akhiran .apps.googleusercontent.com)
   // Jika masih kosong (atau appsScriptUrl kelas masih kosong), form berjalan dalam Mode Pratinjau Lokal
@@ -125,6 +125,39 @@ window.PEER_ASSESSMENT_CONFIG = {
       ]
     }
   ],
+
+  // 4 Aspek Penilaian Secara Umum (0-5 Bintang)
+  GENERAL_ASPECTS: [
+    {
+      id: "kontribusi",
+      label: "Kontribusi (Contribution)",
+      desc: "Besarnya sumbangan pekerjaan yang diberikan individu terhadap penyelesaian tugas kelompok."
+    },
+    {
+      id: "kualitas",
+      label: "Kualitas Pekerjaan (Quality of Work)",
+      desc: "Mutu hasil pekerjaan individu berdasarkan ketelitian, kelengkapan, dan kesesuaiannya dengan tuntutan tugas."
+    },
+    {
+      id: "ketepatan_waktu",
+      label: "Ketepatan Waktu (Timeliness)",
+      desc: "Konsistensi individu dalam menyelesaikan bagian pekerjaannya sesuai dengan tenggat yang disepakati."
+    },
+    {
+      id: "kolaborasi",
+      label: "Kolaborasi (Collaboration)",
+      desc: "Kemampuan individu untuk berkoordinasi, mempertimbangkan masukan, dan bekerja secara konstruktif dengan anggota kelompok lainnya."
+    }
+  ],
+
+  STAR_LABELS: {
+    0: "Tidak Memadai / Nol",
+    1: "Sangat Kurang",
+    2: "Kurang",
+    3: "Cukup",
+    4: "Baik",
+    5: "Sangat Baik"
+  },
 
   // 8 Butir Rubrik Perilaku Spesifik (B1-B8, Skor 0-3, dengan awalan "Misalnya:")
   ITEMS: [
@@ -265,28 +298,28 @@ window.PEER_ASSESSMENT_CONFIG = {
     },
     {
       id: "B6",
-      title: "Analisis Data (CFA) &amp; Interpretasi",
-      plainTitle: "Analisis Data (CFA) & Interpretasi",
+      title: "Analisis Model Pengukuran (CFA, ESEM, Rasch model, dan/atau IRT) &amp; Interpretasi",
+      plainTitle: "Analisis Model Pengukuran (CFA, ESEM, Rasch model, dan/atau IRT) & Interpretasi",
       options: [
         {
           score: 0,
           label: "Tidak berkontribusi",
-          desc: "Misalnya: Tidak terlibat sama sekali dalam persiapan data, analisis CFA, maupun diskusi hasilnya."
+          desc: "Misalnya: Tidak terlibat sama sekali dalam persiapan data, analisis model pengukuran, maupun diskusi hasilnya."
         },
         {
           score: 1,
           label: "Kontribusi terbatas",
-          desc: "Misalnya: Hanya menyimak hasil akhir CFA yang dikerjakan teman tanpa ikut mengecek data atau memberi masukan saat interpretasi."
+          desc: "Misalnya: Hanya menyimak hasil akhir analisis model pengukuran (seperti CFA, ESEM, Rasch, atau IRT) yang dikerjakan teman tanpa ikut mengecek data atau memberi masukan saat interpretasi."
         },
         {
           score: 2,
           label: "Kontribusi sesuai porsi",
-          desc: "Misalnya: Ikut menyiapkan/mengecek data dan aktif berdiskusi memaknai <em>output</em> CFA (<em>fit indices</em>, <em>loading</em>) pada bagian yang relevan."
+          desc: "Misalnya: Ikut menyiapkan/mengecek data dan aktif berdiskusi memaknai <em>output</em> analisis model pengukuran (<em>fit indices</em>, <em>loading</em>, atau parameter butir) pada bagian yang relevan."
         },
         {
           score: 3,
           label: "Kontribusi melampaui porsi",
-          desc: "Misalnya: Menjalankan/memverifikasi langsung analisis CFA (termasuk mengecek modifikasi/model alternatif) <strong>dan</strong> menyusun interpretasi psikometri lengkap untuk seluruh kelompok."
+          desc: "Misalnya: Menjalankan/memverifikasi langsung analisis model pengukuran (CFA, ESEM, Rasch model, dan/atau IRT, termasuk mengecek modifikasi/model alternatif) <strong>dan</strong> menyusun interpretasi psikometri lengkap untuk seluruh kelompok."
         }
       ]
     },

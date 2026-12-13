@@ -8,8 +8,89 @@
     return;
   }
 
-  const STORAGE_KEY = "peer_assessment_mfrm_draft_v4";
+  const STORAGE_KEY = "peer_assessment_mfrm_draft_v5";
   const TOKEN_STORAGE_KEY = "peer_assessment_mfrm_idtoken_v3";
+
+  // Theme & accent controls (synced with rahmuldam.github.io)
+  (function initThemeAndAccent() {
+    const root = document.documentElement;
+    const palettes = [
+      { name: "biru", color: "#4582ec" },
+      { name: "teal", color: "#148a8a" },
+      { name: "ungu", color: "#7652b5" },
+      { name: "jingga", color: "#c66722" }
+    ];
+    const themeKey = "rahmuldam-theme";
+    const accentKey = "rahmuldam-accent-index";
+
+    function preferredTheme() {
+      try {
+        const saved = localStorage.getItem(themeKey);
+        if (saved === "light" || saved === "dark") return saved;
+      } catch (_) {}
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+    }
+
+    function savedAccentIndex() {
+      try {
+        const idx = Number(localStorage.getItem(accentKey));
+        if (Number.isInteger(idx) && idx >= 0 && idx < palettes.length) return idx;
+      } catch (_) {}
+      return 0;
+    }
+
+    function applyTheme(theme) {
+      root.setAttribute("data-rahmuldam-theme", theme);
+      try {
+        localStorage.setItem(themeKey, theme);
+      } catch (_) {}
+      const btn = document.getElementById("rahmuldam-theme-toggle");
+      if (btn) {
+        const dark = theme === "dark";
+        btn.textContent = dark ? "\u2600" : "\u263E";
+        btn.setAttribute("aria-label", dark ? "Gunakan mode terang" : "Gunakan mode gelap");
+        btn.setAttribute("title", dark ? "Gunakan mode terang" : "Gunakan mode gelap");
+      }
+    }
+
+    function applyAccent(idx) {
+      const pal = palettes[idx] || palettes[0];
+      root.style.setProperty("--accent-color", pal.color);
+      try {
+        localStorage.setItem(accentKey, String(idx));
+      } catch (_) {}
+      const picker = document.getElementById("rahmuldam-accent-picker");
+      if (picker) {
+        picker.style.backgroundColor = pal.color;
+        picker.setAttribute(
+          "aria-label",
+          "Warna aksen aktif: " + pal.name + ". Klik untuk mengganti."
+        );
+        picker.setAttribute("title", "Warna aksen: " + pal.name);
+      }
+    }
+
+    let accentIdx = savedAccentIndex();
+    applyTheme(preferredTheme());
+    applyAccent(accentIdx);
+
+    const accentBtn = document.getElementById("rahmuldam-accent-picker");
+    if (accentBtn) {
+      accentBtn.addEventListener("click", () => {
+        accentIdx = (accentIdx + 1) % palettes.length;
+        applyAccent(accentIdx);
+      });
+    }
+    const themeBtn = document.getElementById("rahmuldam-theme-toggle");
+    if (themeBtn) {
+      themeBtn.addEventListener("click", () => {
+        const cur = root.getAttribute("data-rahmuldam-theme") || "light";
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+    }
+  })();
 
   // Application state
   let state = createEmptyState();
@@ -266,11 +347,14 @@
 
   function formatShortLabel(name, allMembers) {
     if (name === state.raterName) return "Anda";
-    const first = String(name || "").trim().split(/\s+/)[0];
-    const dupCount = (allMembers || []).filter(
-      (m) => m !== state.raterName && String(m || "").trim().split(/\s+/)[0] === first
-    ).length;
-    return dupCount <= 1 ? first : name;
+    const rawFirst = String(name || "").trim().split(/\s+/)[0];
+    const cleanFirst = rawFirst.replace(/[.,;:]+$/, "") || rawFirst;
+    const dupCount = (allMembers || []).filter((m) => {
+      if (m === state.raterName) return false;
+      const f = String(m || "").trim().split(/\s+/)[0].replace(/[.,;:]+$/, "");
+      return f === cleanFirst;
+    }).length;
+    return dupCount <= 1 ? cleanFirst : name;
   }
 
   function loadSessionToken() {
@@ -486,14 +570,25 @@
     saveDraft();
   }
 
-  function getOverallScore(targetId) {
-    const val = state.overallScores[targetId];
-    return Number.isInteger(val) && val >= 0 && val <= 10 ? val : null;
+  function getAspectScore(targetId, aspectId) {
+    const obj = state.overallScores[targetId];
+    if (!obj || typeof obj !== "object") return null;
+    const val = obj[aspectId];
+    return Number.isInteger(val) && val >= 0 && val <= 5 ? val : null;
   }
 
-  function setOverallScore(targetId, score) {
-    state.overallScores[targetId] = score;
+  function setAspectScore(targetId, aspectId, score) {
+    if (!state.overallScores[targetId] || typeof state.overallScores[targetId] !== "object") {
+      state.overallScores[targetId] = {};
+    }
+    state.overallScores[targetId][aspectId] = score;
     saveDraft();
+  }
+
+  function areAllAspectsComplete(targetId) {
+    return (CFG.GENERAL_ASPECTS || []).every(
+      (asp) => getAspectScore(targetId, asp.id) !== null
+    );
   }
 
   function getItemNote(peerName, itemId) {
@@ -526,7 +621,7 @@
   function isTargetScoresComplete(targetId) {
     return (
       CFG.ITEMS.every((item) => getRating(targetId, item.id) !== null) &&
-      getOverallScore(targetId) !== null
+      areAllAspectsComplete(targetId)
     );
   }
 
@@ -540,8 +635,11 @@
 
   function updateHeaderAndProgress() {
     const cls = getSelectedClass();
+    const hasVerifiedClass = Boolean(
+      cls && ((state.accessVerified && state.raterName) || submittedReceipt)
+    );
     document.getElementById("site-title").textContent = CFG.siteTitle;
-    document.getElementById("site-subtitle").textContent = cls
+    document.getElementById("site-subtitle").textContent = hasVerifiedClass
       ? cls.label
       : CFG.siteSubtitle;
 
@@ -1129,16 +1227,16 @@
             Setiap butir menggunakan skala perilaku <strong><code>0</code> hingga <code>3</code></strong> (<em>Tidak berkontribusi</em>, <em>Kontribusi terbatas</em>, <em>Kontribusi sesuai porsi</em>, hingga <em>Kontribusi melampaui porsi</em>). Deskripsi pada tiap pilihan adalah <strong>contoh perilaku</strong> untuk membantu Anda menentukan level yang paling sesuai.
           </p>
           <p>
-            Selain itu, pada penilaian rekan sekelompok tersedia <strong>kolom catatan opsional</strong> di setiap butir jika ada hal khusus yang tidak tertangkap oleh rubrik, serta <strong>penilaian kontribusi secara umum (rentang <code>0–10</code>)</strong> di akhir setiap profil/orang yang dinilai.
+            Selain itu, pada penilaian rekan sekelompok tersedia <strong>kolom catatan opsional</strong> di setiap butir jika ada hal khusus yang ingin disampaikan terkait rekan Anda pada butir tersebut, atau jika ada hal yang tidak tertangkap oleh rubrik pada butir tersebut. Terdapat pula <strong>penilaian secara umum (rentang <code>0–5</code> bintang untuk 4 aspek)</strong> di akhir setiap profil/orang yang dinilai.
           </p>
         </div>
 
         <div class="intro-block">
           <h3>Alur Pengisian yang Akan Anda Lalui (${totalTargets} Bagian)</h3>
           <ol class="intro-list">
-            <li><strong>Menilai 3 Profil Kasus Fiktif</strong> (Rina, Budi, dan Sari) menggunakan rubrik <code>B1–B8</code> dan skor umum <code>0–10</code>.</li>
-            <li><strong>Menilai ${peers.length} Rekan Sekelompok Anda</strong> (${peers.map(escapeHtml).join(", ")}), mencakup rubrik <code>B1–B8</code> (+ catatan opsional tiap butir), skor umum <code>0–10</code>, serta 2 pertanyaan tambahan singkat.</li>
-            <li><strong>Menilai Kontribusi Diri Sendiri</strong> (${escapeHtml(state.raterName)}) menggunakan rubrik <code>B1–B8</code> dan skor umum <code>0–10</code>.</li>
+            <li><strong>Menilai 3 Profil Kasus Fiktif</strong> (Rina, Budi, dan Sari) menggunakan rubrik <code>B1–B8</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
+            <li><strong>Menilai ${peers.length} Rekan Sekelompok Anda</strong> (${peers.map(escapeHtml).join(", ")}), mencakup rubrik <code>B1–B8</code> (+ catatan opsional tiap butir), penilaian umum 4 aspek (<code>0–5</code> bintang), serta 2 pertanyaan tambahan singkat.</li>
+            <li><strong>Menilai Kontribusi Diri Sendiri</strong> (${escapeHtml(state.raterName)}) menggunakan rubrik <code>B1–B8</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
             ${
               mfdpmCount > 0
                 ? `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri) untuk melihat kontribusi relatif antar-anggota pada tiap tahap proyek.</li>`
@@ -1242,7 +1340,7 @@
                 id="note-input-${escapeHtml(item.id)}"
                 data-note-target="${escapeHtml(targetId)}"
                 data-note-item="${escapeHtml(item.id)}"
-                placeholder="Tuliskan catatan penilaian khusus yang tidak tertangkap oleh rubrik di atas (jika ada)..."
+                placeholder="Tuliskan catatan tambahan (opsional). Misalnya jika ada hal khusus yang ingin disampaikan, atau jika ada hal yang tidak tertangkap oleh rubrik pada butir ini terkait teman Anda selama mengerjakan proyek kelompok."
               >${escapeHtml(noteVal)}</textarea>
             </div>
           </div>
@@ -1267,35 +1365,71 @@
     }).join("");
   }
 
-  // --- SHARED OVERALL 0-10 RATING RENDERER ---
+  // --- SHARED GENERAL 4-ASPECT STAR RATING (0-5) ---
   function renderOverallScoreHtml(targetId, promptText) {
-    const current = getOverallScore(targetId);
-    const buttons = [];
-    for (let n = 0; n <= 10; n++) {
-      buttons.push(`
-        <button
-          type="button"
-          class="scale-btn ${current === n ? "selected" : ""}"
-          data-overall-target="${escapeHtml(targetId)}"
-          data-overall-val="${n}"
-          aria-pressed="${current === n ? "true" : "false"}"
-        >${n}</button>
-      `);
-    }
+    const aspects = CFG.GENERAL_ASPECTS || [];
+    const starLabels = CFG.STAR_LABELS || {};
+
+    const itemsHtml = aspects
+      .map((asp) => {
+        const current = getAspectScore(targetId, asp.id);
+        const starsHtml = [1, 2, 3, 4, 5]
+          .map((n) => {
+            const filled = current !== null && n <= current;
+            return `
+              <button
+                type="button"
+                class="star-btn ${filled ? "filled" : ""}"
+                data-star-target="${escapeHtml(targetId)}"
+                data-star-aspect="${escapeHtml(asp.id)}"
+                data-star-val="${n}"
+                aria-label="${n} bintang untuk ${escapeHtml(asp.label)}"
+                aria-pressed="${current === n ? "true" : "false"}"
+              >&#9733;</button>
+            `;
+          })
+          .join("");
+
+        const valueText =
+          current !== null
+            ? `${current}/5 — ${starLabels[current] || ""}`
+            : "Belum dipilih";
+
+        return `
+          <div class="star-aspect-item" id="aspect-card-${escapeHtml(asp.id)}">
+            <div class="star-aspect-title">${escapeHtml(asp.label)}</div>
+            <p class="star-aspect-desc">${escapeHtml(asp.desc)}</p>
+            <div class="star-row" role="group" aria-label="Penilaian ${escapeHtml(asp.label)} 0 sampai 5 bintang">
+              <button
+                type="button"
+                class="star-zero-btn ${current === 0 ? "selected" : ""}"
+                data-star-target="${escapeHtml(targetId)}"
+                data-star-aspect="${escapeHtml(asp.id)}"
+                data-star-val="0"
+                aria-label="0 bintang (${escapeHtml(starLabels[0] || "Nol")})"
+                aria-pressed="${current === 0 ? "true" : "false"}"
+              >0</button>
+              <div class="star-group">
+                ${starsHtml}
+              </div>
+              <span class="star-value-label ${current !== null ? "has-value" : ""}" id="aspect-label-${escapeHtml(asp.id)}">
+                ${escapeHtml(valueText)}
+              </span>
+            </div>
+            <div class="item-error-msg hidden" id="err-aspect-${escapeHtml(asp.id)}">
+              Mohon pilih skor 0–5 bintang untuk aspek ${escapeHtml(asp.label)}.
+            </div>
+          </div>
+        `;
+      })
+      .join("");
 
     return `
       <section class="overall-card" id="card-overall">
-        <h3>Penilaian Kontribusi Secara Umum (0–10)</h3>
+        <h3>Penilaian Secara Umum (0–5 Bintang)</h3>
         <p class="overall-prompt">${promptText}</p>
-        <div class="scale-0-10" role="group" aria-label="Skor kontribusi umum 0 sampai 10">
-          ${buttons.join("")}
-        </div>
-        <div class="scale-anchors">
-          <span>0 = Tidak berkontribusi sama sekali</span>
-          <span>10 = Kontribusi sangat luar biasa</span>
-        </div>
-        <div class="item-error-msg hidden" id="err-overall">
-          Mohon pilih salah satu angka dari 0 hingga 10.
+        <div class="star-aspect-list">
+          ${itemsHtml}
         </div>
       </section>
     `;
@@ -1320,20 +1454,35 @@
       });
     });
 
-    appRoot.querySelectorAll("[data-overall-val]").forEach((btn) => {
+    appRoot.querySelectorAll("[data-star-val]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const val = Number(btn.dataset.overallVal);
-        setOverallScore(targetId, val);
-        const card = document.getElementById("card-overall");
+        const aspectId = btn.dataset.starAspect;
+        const val = Number(btn.dataset.starVal);
+        setAspectScore(targetId, aspectId, val);
+
+        const card = document.getElementById(`aspect-card-${aspectId}`);
         if (card) {
           card.classList.remove("item-invalid");
-          const err = document.getElementById("err-overall");
+          const err = document.getElementById(`err-aspect-${aspectId}`);
           if (err) err.classList.add("hidden");
-          card.querySelectorAll("[data-overall-val]").forEach((b) => {
-            const sel = Number(b.dataset.overallVal) === val;
-            b.classList.toggle("selected", sel);
-            b.setAttribute("aria-pressed", sel ? "true" : "false");
+
+          card.querySelectorAll("[data-star-val]").forEach((b) => {
+            const bVal = Number(b.dataset.starVal);
+            if (bVal === 0) {
+              b.classList.toggle("selected", val === 0);
+              b.setAttribute("aria-pressed", val === 0 ? "true" : "false");
+            } else {
+              b.classList.toggle("filled", bVal <= val);
+              b.setAttribute("aria-pressed", bVal === val ? "true" : "false");
+            }
           });
+
+          const lbl = document.getElementById(`aspect-label-${aspectId}`);
+          if (lbl) {
+            const starLabels = CFG.STAR_LABELS || {};
+            lbl.textContent = `${val}/5 — ${starLabels[val] || ""}`;
+            lbl.classList.add("has-value");
+          }
         }
       });
     });
@@ -1374,12 +1523,14 @@
       if (!ok && !firstMissingEl) firstMissingEl = card;
     });
 
-    const overallOk = getOverallScore(targetId) !== null;
-    const overallCard = document.getElementById("card-overall");
-    const overallErr = document.getElementById("err-overall");
-    if (overallCard) overallCard.classList.toggle("item-invalid", !overallOk);
-    if (overallErr) overallErr.classList.toggle("hidden", overallOk);
-    if (!overallOk && !firstMissingEl) firstMissingEl = overallCard;
+    (CFG.GENERAL_ASPECTS || []).forEach((asp) => {
+      const ok = getAspectScore(targetId, asp.id) !== null;
+      const card = document.getElementById(`aspect-card-${asp.id}`);
+      const err = document.getElementById(`err-aspect-${asp.id}`);
+      if (card) card.classList.toggle("item-invalid", !ok);
+      if (err) err.classList.toggle("hidden", ok);
+      if (!ok && !firstMissingEl) firstMissingEl = card;
+    });
 
     return firstMissingEl;
   }
@@ -1414,14 +1565,14 @@
       </div>
 
       <p class="card-lead" style="margin-bottom: 0.9rem;">
-        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap tahap proyek (<code>B1–B8</code>) dan penilaian kontribusi secara umum (<code>0–10</code>).
+        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap tahap proyek (<code>B1–B8</code>) dan penilaian secara umum (<code>0–5</code> bintang).
       </p>
 
       ${renderRubricItemsHtml(v.id, { withNotes: false })}
 
       ${renderOverallScoreHtml(
         v.id,
-        `Secara keseluruhan, berapakah skor kontribusi <strong>${escapeHtml(v.name)}</strong> dalam proyek kelompok tersebut pada rentang 0–10?`
+        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(v.name)}</strong> pada keempat aspek berikut:`
       )}
 
       <div id="step-alert" class="alert alert-danger hidden"></div>
@@ -1456,7 +1607,7 @@
       const alertEl = document.getElementById("step-alert");
       if (missingEl) {
         alertEl.textContent =
-          "Mohon lengkapi semua butir (B1–B8) dan penilaian kontribusi umum (0–10) sebelum melanjutkan.";
+          "Mohon lengkapi semua butir (B1–B8) dan penilaian secara umum (0–5 bintang) sebelum melanjutkan.";
         alertEl.classList.remove("hidden");
         missingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -1491,7 +1642,7 @@
 
       ${renderOverallScoreHtml(
         peerName,
-        `Secara keseluruhan, berapakah skor kontribusi <strong>${escapeHtml(peerName)}</strong> dalam proyek kelompok Anda pada rentang 0–10?`
+        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(peerName)}</strong> pada keempat aspek berikut:`
       )}
 
       <section class="diagnostic-card" id="card-diag-tesis">
@@ -1576,7 +1727,7 @@
       const alertEl = document.getElementById("step-alert");
       if (firstMissingEl) {
         alertEl.textContent =
-          "Mohon lengkapi semua bagian wajib (B1–B8, skor kontribusi umum 0–10, dan pertanyaan alat ukur tesis) sebelum melanjutkan.";
+          "Mohon lengkapi semua bagian wajib (B1–B8, penilaian umum 0–5 bintang, dan pertanyaan alat ukur tesis) sebelum melanjutkan.";
         alertEl.classList.remove("hidden");
         firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -1611,7 +1762,7 @@
 
       ${renderOverallScoreHtml(
         step.targetId,
-        "Secara keseluruhan, berapakah skor kontribusi <strong>Anda sendiri</strong> dalam proyek kelompok ini pada rentang 0–10?"
+        "Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>Anda sendiri</strong> pada keempat aspek berikut:"
       )}
 
       <div id="step-alert" class="alert alert-danger hidden"></div>
@@ -1637,7 +1788,7 @@
       const alertEl = document.getElementById("step-alert");
       if (missingEl) {
         alertEl.textContent =
-          "Mohon lengkapi semua butir (B1–B8) dan penilaian kontribusi umum (0–10) sebelum melanjutkan.";
+          "Mohon lengkapi semua butir (B1–B8) dan penilaian secara umum (0–5 bintang) sebelum melanjutkan.";
         alertEl.classList.remove("hidden");
         missingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -1664,10 +1815,30 @@
       .map((dim) => {
         const chosen = getMfdpmChoice(pair.id, dim.id);
         const options = [
-          { catY: 3, pts: "3 – 0", sub: `${shortLeft} jauh lebih menonjol` },
-          { catY: 2, pts: "2 – 1", sub: `${shortLeft} sedikit lebih menonjol` },
-          { catY: 1, pts: "1 – 2", sub: `${shortRight} sedikit lebih menonjol` },
-          { catY: 0, pts: "0 – 3", sub: `${shortRight} jauh lebih menonjol` }
+          {
+            catY: 3,
+            pts: "3 – 0",
+            subDesktop: `${shortLeft} jauh lebih berkontribusi`,
+            subMobile: "\u2190 Jauh lebih"
+          },
+          {
+            catY: 2,
+            pts: "2 – 1",
+            subDesktop: `${shortLeft} sedikit lebih berkontribusi`,
+            subMobile: "\u2190 Sedikit lebih"
+          },
+          {
+            catY: 1,
+            pts: "1 – 2",
+            subDesktop: `${shortRight} sedikit lebih berkontribusi`,
+            subMobile: "Sedikit lebih \u2192"
+          },
+          {
+            catY: 0,
+            pts: "0 – 3",
+            subDesktop: `${shortRight} jauh lebih berkontribusi`,
+            subMobile: "Jauh lebih \u2192"
+          }
         ];
 
         const btnsHtml = options
@@ -1683,7 +1854,8 @@
                 aria-pressed="${sel ? "true" : "false"}"
               >
                 <span class="mfdpm-pts">${o.pts}</span>
-                <span class="mfdpm-sub">${escapeHtml(o.sub)}</span>
+                <span class="mfdpm-sub mfdpm-sub-desktop">${escapeHtml(o.subDesktop)}</span>
+                <span class="mfdpm-sub mfdpm-sub-mobile">${escapeHtml(o.subMobile)}</span>
               </button>
             `;
           })
@@ -1726,7 +1898,7 @@
 
       <div class="alert alert-info" style="margin-bottom: 1rem;">
         Bagikan tepat <strong>3 poin</strong> antara kedua anggota untuk setiap tahap proyek di bawah ini (tidak ada nilai seri).
-        Jika kontribusi keduanya terasa sangat berdekatan, pilih pembagian tipis <strong>2–1</strong> pada anggota yang sedikit lebih menonjol di tahap tersebut.
+        Jika kontribusi keduanya terasa sangat berdekatan, pilih pembagian tipis <strong>2–1</strong> pada anggota yang sedikit lebih besar kontribusinya di tahap tersebut.
       </div>
 
       ${cardsHtml}
@@ -2034,7 +2206,10 @@
         B6: r.B6,
         B7: r.B7,
         B8: r.B8,
-        skor_umum: getOverallScore(v.id)
+        umum_kontribusi: getAspectScore(v.id, "kontribusi"),
+        umum_kualitas: getAspectScore(v.id, "kualitas"),
+        umum_ketepatan_waktu: getAspectScore(v.id, "ketepatan_waktu"),
+        umum_kolaborasi: getAspectScore(v.id, "kolaborasi")
       });
     });
 
@@ -2056,7 +2231,10 @@
         B6: r.B6,
         B7: r.B7,
         B8: r.B8,
-        skor_umum: getOverallScore(peerName)
+        umum_kontribusi: getAspectScore(peerName, "kontribusi"),
+        umum_kualitas: getAspectScore(peerName, "kualitas"),
+        umum_ketepatan_waktu: getAspectScore(peerName, "ketepatan_waktu"),
+        umum_kolaborasi: getAspectScore(peerName, "kolaborasi")
       });
 
       const d = getDiagnostic(peerName);
@@ -2093,7 +2271,10 @@
       B6: rSelf.B6,
       B7: rSelf.B7,
       B8: rSelf.B8,
-      skor_umum: getOverallScore(state.raterName)
+      umum_kontribusi: getAspectScore(state.raterName, "kontribusi"),
+      umum_kualitas: getAspectScore(state.raterName, "kualitas"),
+      umum_ketepatan_waktu: getAspectScore(state.raterName, "ketepatan_waktu"),
+      umum_kolaborasi: getAspectScore(state.raterName, "kolaborasi")
     });
 
     // 4. MF-DPM Pairwise 3-point allocations
