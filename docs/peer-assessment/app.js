@@ -1494,7 +1494,7 @@
                 <span class="score-pill">Skor ${opt.score}</span>
                 <span class="option-label">${escapeHtml(opt.label)}</span>
               </div>
-              <p class="option-desc">Pilih opsi ini hanya jika diminta pada instruksi pemeriksaan perhatian di atas.</p>
+              <p class="option-desc">Pilih skor ${opt.score} (${escapeHtml(opt.label)}).</p>
             </div>
           </label>
         `;
@@ -1504,12 +1504,9 @@
     return `
       <article class="item-card" id="card-ac1">
         <div class="item-header">
-          <span class="item-code">PP</span>
-          <h3 class="item-title">Pemeriksaan Perhatian</h3>
+          <span class="item-code">&bull;</span>
+          <h3 class="item-title">Untuk memastikan setiap pernyataan terbaca dengan cermat, pilih <strong>Kontribusi sesuai porsi (Skor 2)</strong> pada baris ini</h3>
         </div>
-        <p class="card-lead" style="margin-bottom: 0.75rem;">
-          Untuk memastikan Anda membaca setiap butir dengan cermat, silakan pilih <strong>Kontribusi sesuai porsi (Skor 2)</strong> pada baris ini.
-        </p>
         <div class="options-grid">
           ${optionsHtml}
         </div>
@@ -2154,10 +2151,10 @@
   function renderAc2CardHtml() {
     const chosen = getAcChoice("ac2");
     const acOptions = [
-      { catY: 3, pts: "3 – 0", subDesktop: "Pilih 3 – 0", subMobile: "3 – 0" },
-      { catY: 2, pts: "2 – 1", subDesktop: "Pilih 2 – 1", subMobile: "2 – 1" },
-      { catY: 1, pts: "1 – 2", subDesktop: "Pilih 1 – 2", subMobile: "1 – 2" },
-      { catY: 0, pts: "0 – 3", subDesktop: "Pilih 0 – 3", subMobile: "0 – 3" }
+      { catY: 3, pts: "3 – 0", subDesktop: "Pembagian 3 – 0", subMobile: "3 – 0" },
+      { catY: 2, pts: "2 – 1", subDesktop: "Pembagian 2 – 1", subMobile: "2 – 1" },
+      { catY: 1, pts: "1 – 2", subDesktop: "Pembagian 1 – 2", subMobile: "1 – 2" },
+      { catY: 0, pts: "0 – 3", subDesktop: "Pembagian 0 – 3", subMobile: "0 – 3" }
     ];
 
     const btnsHtml = acOptions
@@ -2181,13 +2178,10 @@
     return `
       <article class="mfdpm-card" id="mfdpm-card-ac2">
         <div class="item-header">
-          <span class="item-code">PP</span>
-          <h3 class="item-title">Pemeriksaan Perhatian</h3>
+          <span class="item-code">&bull;</span>
+          <h3 class="item-title">Untuk memastikan setiap baris terbaca dengan cermat, silakan pilih <strong>1 – 2</strong> pada baris ini</h3>
         </div>
-        <p class="card-lead" style="margin-bottom: 0.65rem;">
-          Untuk memastikan Anda membaca dengan cermat, silakan pilih <strong>1 – 2</strong> pada baris ini.
-        </p>
-        <div class="mfdpm-choices" role="group" aria-label="Pemeriksaan perhatian: pilih 1 – 2">
+        <div class="mfdpm-choices" role="group" aria-label="Pilih pembagian 1 – 2">
           ${btnsHtml}
         </div>
         <div class="item-error-msg hidden" id="mfdpm-err-ac2">
