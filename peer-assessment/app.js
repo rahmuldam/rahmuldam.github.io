@@ -1,0 +1,2363 @@
+(function () {
+  "use strict";
+
+  const CFG = window.PEER_ASSESSMENT_CONFIG;
+  if (!CFG) {
+    document.getElementById("app-root").innerHTML =
+      '<div class="alert alert-danger">Konfigurasi (config.js) gagal dimuat.</div>';
+    return;
+  }
+
+  const STORAGE_KEY = "peer_assessment_mfrm_draft_v4";
+  const TOKEN_STORAGE_KEY = "peer_assessment_mfrm_idtoken_v3";
+
+  // Application state
+  let state = createEmptyState();
+  let googleIdToken = loadSessionToken();
+  let steps = [];
+  let currentStepIndex = 0;
+  let isVerifyingAccess = false;
+  let verifyFeedback = null; // { type: 'danger'|'warning', message: string }
+  let isSubmitting = false;
+  let needsReauth = false;
+  let storyCollapsed = false;
+  let submittedReceipt = null;
+  let gisWaitTimer = null;
+
+  function createEmptyState() {
+    const activeClasses = CFG.CLASSES.filter((c) => c.active);
+    return {
+      classId: activeClasses.length === 1 ? activeClasses[0].id : "",
+      accessVerified: false,
+      enteredAccessCode: "",
+      userEmail: "",
+      googleName: "",
+      groupId: "",
+      groupScale: "",
+      raterName: "",
+      peerNames: [],
+      startedAt: "",
+      commitmentChecked: false,
+      // ratings[targetId] = { B1: 0..3, ..., B8: 0..3 }
+      ratings: {},
+      // overallScores[targetId] = 0..10
+      overallScores: {},
+      // itemNotes[peerName] = { B1: "...", ..., B8: "..." }
+      itemNotes: {},
+      // diagnostics[peerName] = { alat_ukur_tesis: "Ya"|"Tidak", catatan_umum: "..." }
+      diagnostics: {},
+      // MF-DPM pairwise comparison state
+      mfdpmSignature: "",
+      mfdpmPairs: [],
+      mfdpmResponses: {}
+    };
+  }
+
+  // DOM references
+  const appRoot = document.getElementById("app-root");
+  const progressWrapper = document.getElementById("progress-wrapper");
+  const progressStepLabel = document.getElementById("progress-step-label");
+  const progressFraction = document.getElementById("progress-fraction");
+  const progressFill = document.getElementById("progress-fill");
+  const progressBarRole = document.getElementById("progress-bar-role");
+  const phasePills = document.getElementById("phase-pills");
+  const btnResetDraft = document.getElementById("btn-reset-draft");
+
+  // Helpers
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function formatLocalDateTime(isoStr) {
+    if (!isoStr) return "-";
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return String(isoStr);
+    return d.toLocaleString("id-ID", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+  }
+
+  function formatDuration(seconds) {
+    const s = Math.max(0, Math.round(Number(seconds) || 0));
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    if (mins === 0) return `${rem} detik`;
+    return `${mins} menit ${rem} detik`;
+  }
+
+  function getSelectedClass() {
+    return CFG.CLASSES.find((c) => c.id === state.classId) || null;
+  }
+
+  function isLiveAuthMode(cls) {
+    return Boolean(
+      cls &&
+      String(cls.appsScriptUrl || "").trim() &&
+      String(CFG.googleClientId || "").trim()
+    );
+  }
+
+  function getPreviewGroups(cls) {
+    if (!cls) return [];
+    return cls.previewGroups || cls.groups || [];
+  }
+
+  function getSelectedPreviewGroup() {
+    const cls = getSelectedClass();
+    if (!cls) return null;
+    return getPreviewGroups(cls).find((g) => g.id === state.groupId) || null;
+  }
+
+  function getGroupScaleText() {
+    const cls = getSelectedClass();
+    if (isLiveAuthMode(cls)) {
+      return state.groupScale || "";
+    }
+    const grp = getSelectedPreviewGroup();
+    return grp && grp.scale ? grp.scale : "";
+  }
+
+  function getPeerNames() {
+    const cls = getSelectedClass();
+    if (isLiveAuthMode(cls)) {
+      return Array.isArray(state.peerNames) ? state.peerNames : [];
+    }
+    const grp = getSelectedPreviewGroup();
+    if (!grp || !state.raterName) return [];
+    return grp.members.filter((m) => m !== state.raterName);
+  }
+
+  function isMfdpmEnabled(cls) {
+    return Boolean(cls && cls.mfdpm && cls.mfdpm.enabled);
+  }
+
+  function getMfdpmDimensions(cls) {
+    if (!cls || !cls.mfdpm) return [];
+    if (cls.mfdpm.dimensions === "all_items") {
+      return CFG.ITEMS.map((item) => ({
+        id: item.id,
+        title: item.title,
+        plainTitle: item.plainTitle || item.title
+      }));
+    }
+    return Array.isArray(cls.mfdpm.dimensions) ? cls.mfdpm.dimensions : [];
+  }
+
+  function simpleHash(str) {
+    let h = 0;
+    const s = String(str || "");
+    for (let i = 0; i < s.length; i++) {
+      h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    }
+    return h;
+  }
+
+  function ensureMfdpmPairs(cls) {
+    if (!isMfdpmEnabled(cls) || !state.raterName) {
+      state.mfdpmSignature = "";
+      state.mfdpmPairs = [];
+      return;
+    }
+    const peers = getPeerNames();
+    const includeSelf = Boolean(cls.mfdpm.includeSelf);
+    const pool = includeSelf ? [state.raterName, ...peers] : [...peers];
+    if (pool.length < 2) {
+      state.mfdpmSignature = "";
+      state.mfdpmPairs = [];
+      return;
+    }
+    const sig = `${cls.id}|${includeSelf ? "self" : "noself"}|${state.raterName}|${pool.join(",")}`;
+    if (state.mfdpmSignature === sig && Array.isArray(state.mfdpmPairs) && state.mfdpmPairs.length > 0) {
+      return;
+    }
+
+    // Complete linking over pool with deterministic left-right counterbalancing
+    const rawPairs = [];
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        rawPairs.push([pool[i], pool[j]]);
+      }
+    }
+
+    const seed = simpleHash(state.raterName);
+    const leftCount = {};
+    pool.forEach((m) => {
+      leftCount[m] = 0;
+    });
+
+    const pairs = rawPairs.map((pair, idx) => {
+      let a = pair[0];
+      let b = pair[1];
+      // Balance how often each member appears on left vs right, seeded by raterName
+      const preferSwap =
+        leftCount[a] > leftCount[b] ||
+        (leftCount[a] === leftCount[b] && (seed + idx) % 2 === 1);
+      if (preferSwap) {
+        const tmp = a;
+        a = b;
+        b = tmp;
+      }
+      leftCount[a] += 1;
+
+      let selfPos = "Bukan";
+      if (a === state.raterName) selfPos = "Kiri";
+      else if (b === state.raterName) selfPos = "Kanan";
+
+      return {
+        id: `P${idx + 1}`,
+        left: a,
+        right: b,
+        selfPos: selfPos
+      };
+    });
+
+    // Deterministic shuffle of pair presentation order so self-pairs aren't always first
+    for (let k = pairs.length - 1; k > 0; k--) {
+      const swapIdx = (seed + k * 7) % (k + 1);
+      const t = pairs[k];
+      pairs[k] = pairs[swapIdx];
+      pairs[swapIdx] = t;
+    }
+
+    state.mfdpmSignature = sig;
+    state.mfdpmPairs = pairs;
+    state.mfdpmResponses = {};
+  }
+
+  function getMfdpmChoice(pairId, dimId) {
+    if (!state.mfdpmResponses[pairId]) return null;
+    const val = state.mfdpmResponses[pairId][dimId];
+    return val === 0 || val === 1 || val === 2 || val === 3 ? val : null;
+  }
+
+  function setMfdpmChoice(pairId, dimId, catY) {
+    if (!state.mfdpmResponses[pairId]) state.mfdpmResponses[pairId] = {};
+    state.mfdpmResponses[pairId][dimId] = catY;
+    saveDraft();
+  }
+
+  function isMfdpmPairComplete(pairId, cls) {
+    const dims = getMfdpmDimensions(cls);
+    return dims.every((d) => getMfdpmChoice(pairId, d.id) !== null);
+  }
+
+  function decodeMfdpmCategory(catY) {
+    if (catY === 3) {
+      return { poin_kiri: 3, poin_kanan: 0, kategori_y: 3, proses1_x: 1, proses2_z: 1 };
+    }
+    if (catY === 2) {
+      return { poin_kiri: 2, poin_kanan: 1, kategori_y: 2, proses1_x: 1, proses2_z: 0 };
+    }
+    if (catY === 1) {
+      return { poin_kiri: 1, poin_kanan: 2, kategori_y: 1, proses1_x: 0, proses2_z: 0 };
+    }
+    return { poin_kiri: 0, poin_kanan: 3, kategori_y: 0, proses1_x: 0, proses2_z: 1 };
+  }
+
+  function formatShortLabel(name, allMembers) {
+    if (name === state.raterName) return "Anda";
+    const first = String(name || "").trim().split(/\s+/)[0];
+    const dupCount = (allMembers || []).filter(
+      (m) => m !== state.raterName && String(m || "").trim().split(/\s+/)[0] === first
+    ).length;
+    return dupCount <= 1 ? first : name;
+  }
+
+  function loadSessionToken() {
+    try {
+      return sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function saveSessionToken(token) {
+    googleIdToken = token || "";
+    try {
+      if (token) sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      else sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch (_) {
+      // Ignore sessionStorage errors
+    }
+  }
+
+  function decodeJwtPayload(token) {
+    try {
+      const parts = String(token || "").split(".");
+      if (parts.length < 2) return null;
+      let base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (base64.length % 4) base64 += "=";
+      const binStr = atob(base64);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) {
+        bytes[i] = binStr.charCodeAt(i);
+      }
+      const jsonStr = new TextDecoder().decode(bytes);
+      return JSON.parse(jsonStr);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function mountGoogleSignInButton(containerId, onCredential) {
+    if (gisWaitTimer) {
+      clearInterval(gisWaitTimer);
+      gisWaitTimer = null;
+    }
+
+    const tryMount = () => {
+      const container = document.getElementById(containerId);
+      if (!container) return true;
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        container.innerHTML = "";
+        window.google.accounts.id.initialize({
+          client_id: CFG.googleClientId,
+          callback: (response) => {
+            if (response && response.credential) {
+              onCredential(response.credential);
+            }
+          }
+        });
+        window.google.accounts.id.renderButton(container, {
+          theme: "outline",
+          size: "large",
+          text: "signin_with",
+          shape: "rectangular",
+          locale: "id"
+        });
+        return true;
+      }
+      return false;
+    };
+
+    if (tryMount()) return;
+
+    const container = document.getElementById(containerId);
+    if (container) {
+      container.innerHTML =
+        '<span class="form-hint" style="margin:0;">Memuat tombol masuk Google...</span>';
+    }
+
+    let attempts = 0;
+    gisWaitTimer = setInterval(() => {
+      attempts += 1;
+      if (tryMount()) {
+        clearInterval(gisWaitTimer);
+        gisWaitTimer = null;
+      } else if (attempts >= 32) {
+        clearInterval(gisWaitTimer);
+        gisWaitTimer = null;
+        const el = document.getElementById(containerId);
+        if (el) {
+          el.innerHTML =
+            '<div class="alert alert-danger" style="margin:0; width:100%;">Gagal memuat layanan masuk Google. Periksa koneksi internet Anda lalu muat ulang halaman.</div>';
+        }
+      }
+    }, 250);
+  }
+
+  function buildSteps() {
+    const list = [
+      { type: "identity", phase: "identity", label: "Identitas Penilai" },
+      { type: "intro", phase: "intro", label: "Pengantar & Panduan Pengisian" }
+    ];
+    CFG.VIGNETTES.forEach((v, idx) => {
+      list.push({
+        type: "vignette",
+        phase: "vignette",
+        targetId: v.id,
+        vignette: v,
+        indexInPhase: idx + 1,
+        totalInPhase: CFG.VIGNETTES.length,
+        label: `Profil Kasus ${idx + 1} dari ${CFG.VIGNETTES.length} (${v.name})`
+      });
+    });
+    const peers = getPeerNames();
+    peers.forEach((peerName, idx) => {
+      list.push({
+        type: "peer",
+        phase: "peer",
+        targetId: peerName,
+        peerName: peerName,
+        indexInPhase: idx + 1,
+        totalInPhase: peers.length,
+        label: `Penilaian Rekan ${idx + 1} dari ${peers.length}`
+      });
+    });
+    if (state.raterName) {
+      list.push({
+        type: "self",
+        phase: "self",
+        targetId: state.raterName,
+        label: "Penilaian Diri Sendiri"
+      });
+    }
+    const cls = getSelectedClass();
+    ensureMfdpmPairs(cls);
+    if (isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0) {
+      state.mfdpmPairs.forEach((pair, idx) => {
+        list.push({
+          type: "mfdpm",
+          phase: "mfdpm",
+          pairId: pair.id,
+          pair: pair,
+          indexInPhase: idx + 1,
+          totalInPhase: state.mfdpmPairs.length,
+          label: `Perbandingan Berpasangan ${idx + 1} dari ${state.mfdpmPairs.length}`
+        });
+      });
+    }
+    list.push({ type: "review", phase: "review", label: "Tinjau & Kirim" });
+    steps = list;
+  }
+
+  function saveDraft() {
+    try {
+      const payload = {
+        state: state,
+        currentStepIndex: currentStepIndex,
+        savedAt: new Date().toISOString()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (_) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function loadDraft() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.state) return false;
+      const cls = CFG.CLASSES.find((c) => c.id === parsed.state.classId && c.active);
+      if (!cls) return false;
+      state = Object.assign(createEmptyState(), parsed.state);
+
+      if (!isLiveAuthMode(cls) && state.accessVerified) {
+        const expected = String(cls.accessCode || "").trim().toLowerCase();
+        const entered = String(state.enteredAccessCode || "").trim().toLowerCase();
+        if (expected && entered !== expected) {
+          state.accessVerified = false;
+        }
+      }
+
+      buildSteps();
+      currentStepIndex = Math.min(
+        Math.max(0, Number(parsed.currentStepIndex) || 0),
+        steps.length - 1
+      );
+      if (!state.accessVerified || !state.groupId || !state.raterName) {
+        currentStepIndex = 0;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearDraft() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  function getRating(targetId, itemId) {
+    if (!state.ratings[targetId]) return null;
+    const val = state.ratings[targetId][itemId];
+    return val === 0 || val === 1 || val === 2 || val === 3 ? val : null;
+  }
+
+  function setRating(targetId, itemId, score) {
+    if (!state.ratings[targetId]) state.ratings[targetId] = {};
+    state.ratings[targetId][itemId] = score;
+    saveDraft();
+  }
+
+  function getOverallScore(targetId) {
+    const val = state.overallScores[targetId];
+    return Number.isInteger(val) && val >= 0 && val <= 10 ? val : null;
+  }
+
+  function setOverallScore(targetId, score) {
+    state.overallScores[targetId] = score;
+    saveDraft();
+  }
+
+  function getItemNote(peerName, itemId) {
+    return (state.itemNotes[peerName] && state.itemNotes[peerName][itemId]) || "";
+  }
+
+  function setItemNote(peerName, itemId, text) {
+    if (!state.itemNotes[peerName]) state.itemNotes[peerName] = {};
+    state.itemNotes[peerName][itemId] = text;
+    saveDraft();
+  }
+
+  function getDiagnostic(peerName) {
+    return (
+      state.diagnostics[peerName] || {
+        alat_ukur_tesis: "",
+        catatan_umum: ""
+      }
+    );
+  }
+
+  function setDiagnostic(peerName, field, value) {
+    if (!state.diagnostics[peerName]) {
+      state.diagnostics[peerName] = { alat_ukur_tesis: "", catatan_umum: "" };
+    }
+    state.diagnostics[peerName][field] = value;
+    saveDraft();
+  }
+
+  function isTargetScoresComplete(targetId) {
+    return (
+      CFG.ITEMS.every((item) => getRating(targetId, item.id) !== null) &&
+      getOverallScore(targetId) !== null
+    );
+  }
+
+  function isPeerComplete(peerName) {
+    const diag = getDiagnostic(peerName);
+    return (
+      isTargetScoresComplete(peerName) &&
+      (diag.alat_ukur_tesis === "Ya" || diag.alat_ukur_tesis === "Tidak")
+    );
+  }
+
+  function updateHeaderAndProgress() {
+    const cls = getSelectedClass();
+    document.getElementById("site-title").textContent = CFG.siteTitle;
+    document.getElementById("site-subtitle").textContent = cls
+      ? cls.label
+      : CFG.siteSubtitle;
+
+    if (submittedReceipt) {
+      progressWrapper.classList.add("hidden");
+      btnResetDraft.classList.add("hidden");
+      return;
+    }
+
+    const showReset = state.accessVerified || Boolean(googleIdToken) || currentStepIndex > 0;
+    btnResetDraft.classList.toggle("hidden", !showReset);
+
+    if (currentStepIndex === 0 && (!state.accessVerified || !state.raterName)) {
+      progressWrapper.classList.add("hidden");
+      return;
+    }
+
+    progressWrapper.classList.remove("hidden");
+    const step = steps[currentStepIndex];
+    const pct = Math.round((currentStepIndex / (steps.length - 1)) * 100);
+    progressStepLabel.textContent = step ? step.label : "";
+    progressFraction.textContent = `Bagian ${currentStepIndex + 1} / ${steps.length} (${pct}%)`;
+    progressFill.style.width = `${pct}%`;
+    progressBarRole.setAttribute("aria-valuenow", String(pct));
+
+    const phaseOrder = ["identity", "intro", "vignette", "peer", "self", "mfdpm", "review"];
+    const activePhaseIdx = phaseOrder.indexOf(step ? step.phase : "identity");
+    phasePills.querySelectorAll("li").forEach((li) => {
+      const pIdx = phaseOrder.indexOf(li.dataset.phase);
+      li.classList.remove("active", "done");
+      if (pIdx === activePhaseIdx) li.classList.add("active");
+      else if (pIdx < activePhaseIdx) li.classList.add("done");
+    });
+  }
+
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // =========================================================================
+  // RENDERERS
+  // =========================================================================
+
+  function render() {
+    if (gisWaitTimer) {
+      clearInterval(gisWaitTimer);
+      gisWaitTimer = null;
+    }
+
+    buildSteps();
+    updateHeaderAndProgress();
+
+    if (submittedReceipt) {
+      renderSuccess();
+      return;
+    }
+
+    const step = steps[currentStepIndex];
+    if (!step || step.type === "identity") {
+      renderIdentityStep();
+    } else if (step.type === "intro") {
+      renderIntroStep();
+    } else if (step.type === "vignette") {
+      renderVignetteStep(step);
+    } else if (step.type === "peer") {
+      renderPeerStep(step);
+    } else if (step.type === "self") {
+      renderSelfStep(step);
+    } else if (step.type === "mfdpm") {
+      renderMfdpmStep(step);
+    } else if (step.type === "review") {
+      renderReviewStep();
+    }
+  }
+
+  // --- STEP 1: IDENTITY, GOOGLE SIGN-IN, & CLASS ACCESS ---
+  function renderIdentityStep() {
+    const cls = getSelectedClass();
+    const liveAuth = isLiveAuthMode(cls);
+    const peers = getPeerNames();
+    const scaleText = getGroupScaleText();
+
+    const classOptionsHtml = CFG.CLASSES.map((c) => {
+      const suffix = c.active ? "" : " (Belum Dibuka)";
+      const selected = c.id === state.classId ? "selected" : "";
+      return `<option value="${escapeHtml(c.id)}" ${selected}>${escapeHtml(c.label + suffix)}</option>`;
+    }).join("");
+
+    let bodyHtml = `
+      <section class="card">
+        <h2>1. Pilih Kelas &amp; Identitas Penilai</h2>
+        <p class="card-lead">
+          ${
+            liveAuth
+              ? "Pilih kelas, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
+              : "Silakan pilih kelas, masukkan kode akses dari dosen, lalu pilih kelompok dan nama Anda untuk menguji formulir penilaian."
+          }
+        </p>
+
+        <div class="form-group">
+          <label for="select-class">Kelas / Mata Kuliah</label>
+          <select id="select-class" ${isVerifyingAccess ? "disabled" : ""}>
+            <option value="">-- Pilih Kelas / Mata Kuliah --</option>
+            ${classOptionsHtml}
+          </select>
+        </div>
+    `;
+
+    if (cls && !cls.active) {
+      bodyHtml += `
+        <div class="alert alert-warning">
+          ${escapeHtml(cls.inactiveMessage || "Formulir untuk kelas ini sedang ditutup atau belum dibuka.")}
+        </div>
+      `;
+    } else if (cls && cls.active && liveAuth) {
+      // --- LIVE GOOGLE AUTHENTICATION MODE ---
+      if (!googleIdToken) {
+        bodyHtml += `
+          <div class="google-signin-box">
+            <p class="signin-title">Masuk dengan Akun Google Institusi</p>
+            <div id="google-signin-btn" class="google-signin-btn-wrap"></div>
+            <span class="form-hint">Gunakan akun Google institusi Anda (<code>@mail.unpad.ac.id</code>).</span>
+          </div>
+          ${
+            verifyFeedback
+              ? `<div class="alert alert-${escapeHtml(verifyFeedback.type)}">${escapeHtml(verifyFeedback.message)}</div>`
+              : ""
+          }
+        `;
+      } else {
+        bodyHtml += `
+          <div class="google-account-bar">
+            <div>
+              Masuk sebagai: <span class="account-email">${escapeHtml(state.userEmail || "-")}</span>
+            </div>
+            <button type="button" id="btn-switch-google" class="btn btn-secondary btn-small" ${isVerifyingAccess ? "disabled" : ""}>
+              Ganti Akun
+            </button>
+          </div>
+        `;
+
+        if (!state.accessVerified) {
+          bodyHtml += `
+            <div class="form-group">
+              <label for="input-access-code">Kode Akses Kelas</label>
+              <div class="access-row">
+                <input
+                  type="text"
+                  id="input-access-code"
+                  placeholder="Masukkan kode akses dari dosen"
+                  autocomplete="off"
+                  value="${escapeHtml(state.enteredAccessCode)}"
+                  ${isVerifyingAccess ? "disabled" : ""}
+                />
+                <button type="button" id="btn-verify-live" class="btn btn-primary" ${isVerifyingAccess ? "disabled" : ""}>
+                  ${
+                    isVerifyingAccess
+                      ? '<span class="spinner"></span> Memverifikasi...'
+                      : "Verifikasi &amp; Buka Formulir"
+                  }
+                </button>
+              </div>
+              <span class="form-hint">Kode akses dibagikan oleh dosen pengampu mata kuliah untuk memastikan Anda masuk ke kelas yang tepat.</span>
+            </div>
+            ${
+              verifyFeedback
+                ? `<div class="alert alert-${escapeHtml(verifyFeedback.type)}">${escapeHtml(verifyFeedback.message)}</div>`
+                : ""
+            }
+          `;
+        } else {
+          ensureMfdpmPairs(cls);
+          const mfdpmCount = isMfdpmEnabled(cls) ? state.mfdpmPairs.length : 0;
+          const totalTargets = CFG.VIGNETTES.length + peers.length + 1 + mfdpmCount;
+          bodyHtml += `
+            <div class="alert alert-success">
+              Identitas dan kode akses terverifikasi untuk <strong>${escapeHtml(cls.label)}</strong>.
+            </div>
+
+            <div class="context-box">
+              <strong>Nama:</strong> ${escapeHtml(state.raterName)}<br />
+              <strong>Email:</strong> ${escapeHtml(state.userEmail)}<br />
+              <strong>Kelompok:</strong> ${escapeHtml(state.groupId)}
+              ${scaleText ? `<br /><strong>Alat Ukur Kelompok:</strong> ${escapeHtml(scaleText)}` : ""}
+            </div>
+
+            <div class="context-box">
+              <strong>Ringkasan Target Penilaian (${totalTargets} bagian):</strong>
+              <ul class="peer-preview-list">
+                <li><strong>3 Profil Kasus Singkat</strong> (Rina, Budi, Sari)</li>
+                <li><strong>${peers.length} Rekan Sekelompok:</strong> ${peers.map(escapeHtml).join(", ")}</li>
+                <li><strong>Penilaian Diri Sendiri:</strong> ${escapeHtml(state.raterName)}</li>
+                ${
+                  mfdpmCount > 0
+                    ? `<li><strong>Perbandingan Berpasangan:</strong> ${mfdpmCount} pasangan anggota (pembagian 3 poin)</li>`
+                    : ""
+                }
+              </ul>
+            </div>
+          `;
+        }
+      }
+    } else if (cls && cls.active && !liveAuth) {
+      // --- LOCAL PREVIEW MODE (when googleClientId or appsScriptUrl is empty) ---
+      bodyHtml += `
+        <div class="alert alert-warning">
+          <strong>Mode Pratinjau Lokal:</strong> <code>googleClientId</code> atau <code>appsScriptUrl</code> belum diisi di <code>config.js</code>.
+          Anda tetap dapat menguji seluruh alur formulir menggunakan data kelompok contoh di bawah ini.
+        </div>
+      `;
+
+      if (!state.accessVerified) {
+        bodyHtml += `
+          <div class="form-group">
+            <label for="input-access-code">Kode Akses Kelas</label>
+            <div class="access-row">
+              <input
+                type="text"
+                id="input-access-code"
+                placeholder="Masukkan kode akses dari dosen"
+                autocomplete="off"
+                value="${escapeHtml(state.enteredAccessCode)}"
+              />
+              <button type="button" id="btn-verify-code" class="btn btn-primary">
+                Buka Formulir
+              </button>
+            </div>
+            <span class="form-hint">Kode akses bawaan pratinjau: <code>${escapeHtml(cls.accessCode)}</code></span>
+            <div id="access-error" class="item-error-msg hidden"></div>
+          </div>
+        `;
+      } else {
+        const previewGroups = getPreviewGroups(cls);
+        const grp = getSelectedPreviewGroup();
+        const groupOptions = previewGroups
+          .map(
+            (g) =>
+              `<option value="${escapeHtml(g.id)}" ${g.id === state.groupId ? "selected" : ""}>${escapeHtml(g.id)}</option>`
+          )
+          .join("");
+
+        const memberOptions = grp
+          ? grp.members
+              .map(
+                (m) =>
+                  `<option value="${escapeHtml(m)}" ${m === state.raterName ? "selected" : ""}>${escapeHtml(m)}</option>`
+              )
+              .join("")
+          : "";
+
+        bodyHtml += `
+          <div class="alert alert-success">
+            Kode akses terverifikasi untuk <strong>${escapeHtml(cls.label)}</strong> (Mode Pratinjau Lokal).
+          </div>
+
+          <div class="form-group">
+            <label for="select-group">Pilih Kelompok Contoh</label>
+            <select id="select-group">
+              <option value="">-- Pilih Kelompok --</option>
+              ${groupOptions}
+            </select>
+          </div>
+        `;
+
+        if (grp) {
+          bodyHtml += `
+            ${
+              grp.scale
+                ? `<div class="context-box"><strong>Alat Ukur Kelompok:</strong> ${escapeHtml(grp.scale)}</div>`
+                : ""
+            }
+            <div class="form-group">
+              <label for="select-rater">Pilih Nama Penilai Contoh</label>
+              <select id="select-rater">
+                <option value="">-- Pilih Nama --</option>
+                ${memberOptions}
+              </select>
+            </div>
+          `;
+        }
+      }
+    }
+
+    const canProceed =
+      state.accessVerified &&
+      Boolean(state.groupId) &&
+      Boolean(state.raterName) &&
+      (!liveAuth || Boolean(googleIdToken));
+
+    bodyHtml += `
+        <div class="actions-bar">
+          <span></span>
+          <button
+            type="button"
+            id="btn-to-intro"
+            class="btn btn-primary"
+            ${canProceed ? "" : "disabled"}
+          >
+            Lanjut ke Pengantar &rarr;
+          </button>
+        </div>
+      </section>
+    `;
+
+    appRoot.innerHTML = bodyHtml;
+
+    // Bind class selector
+    const selectClass = document.getElementById("select-class");
+    selectClass.addEventListener("change", (e) => {
+      const newClassId = e.target.value;
+      if (newClassId !== state.classId) {
+        const keptEmail = state.userEmail;
+        const keptGName = state.googleName;
+        state = createEmptyState();
+        state.classId = newClassId;
+        if (googleIdToken) {
+          state.userEmail = keptEmail;
+          state.googleName = keptGName;
+        }
+        verifyFeedback = null;
+        saveDraft();
+        render();
+      }
+    });
+
+    // Live Google Sign-In events
+    if (cls && cls.active && liveAuth) {
+      if (!googleIdToken) {
+        mountGoogleSignInButton("google-signin-btn", (credential) => {
+          const decoded = decodeJwtPayload(credential);
+          saveSessionToken(credential);
+          state.userEmail = decoded && decoded.email ? String(decoded.email).trim() : "";
+          state.googleName = decoded && decoded.name ? String(decoded.name).trim() : "";
+          state.accessVerified = false;
+          state.groupId = "";
+          state.groupScale = "";
+          state.raterName = "";
+          state.peerNames = [];
+          verifyFeedback = null;
+          saveDraft();
+          render();
+        });
+      } else {
+        const btnSwitch = document.getElementById("btn-switch-google");
+        if (btnSwitch) {
+          btnSwitch.addEventListener("click", () => {
+            if (isVerifyingAccess) return;
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+              window.google.accounts.id.disableAutoSelect();
+            }
+            saveSessionToken("");
+            const keptClass = state.classId;
+            state = createEmptyState();
+            state.classId = keptClass;
+            verifyFeedback = null;
+            clearDraft();
+            render();
+          });
+        }
+
+        const btnVerifyLive = document.getElementById("btn-verify-live");
+        const inputCodeLive = document.getElementById("input-access-code");
+        if (btnVerifyLive && inputCodeLive) {
+          const runLiveVerify = async () => {
+            if (isVerifyingAccess) return;
+            const entered = inputCodeLive.value.trim();
+            if (!entered) {
+              verifyFeedback = { type: "danger", message: "Silakan masukkan kode akses kelas." };
+              render();
+              return;
+            }
+            state.enteredAccessCode = entered;
+            isVerifyingAccess = true;
+            verifyFeedback = null;
+            render();
+
+            try {
+              const resp = await fetch(cls.appsScriptUrl, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                  action: "verify",
+                  idToken: googleIdToken,
+                  accessCode: entered,
+                  classId: cls.id
+                })
+              });
+              const rawText = await resp.text();
+              let res;
+              try {
+                res = JSON.parse(rawText);
+              } catch (_) {
+                throw new Error("Respons server tidak dikenali. Periksa URL Web App Apps Script.");
+              }
+
+              isVerifyingAccess = false;
+
+              if (res.status === "ok") {
+                state.accessVerified = true;
+                state.userEmail = res.email || state.userEmail;
+                state.raterName = res.nama || "";
+                state.groupId = res.kelompok || "";
+                state.groupScale = res.skala || "";
+                state.peerNames = Array.isArray(res.peers) ? res.peers : [];
+                verifyFeedback = null;
+                saveDraft();
+                render();
+                return;
+              }
+
+              if (res.status === "already_submitted") {
+                verifyFeedback = {
+                  type: "warning",
+                  message:
+                    res.message ||
+                    "Penilaian atas akun ini sudah tercatat sebelumnya. Hubungi dosen jika ada kendala."
+                };
+                render();
+                return;
+              }
+
+              if (res.status === "not_in_roster") {
+                const detected = res.email || state.userEmail || "(tidak terbaca)";
+                verifyFeedback = {
+                  type: "danger",
+                  message:
+                    res.message ||
+                    `Email ${detected} belum terdaftar di kelas ini. Pastikan login dengan akun @mail.unpad.ac.id atau hubungi dosen.`
+                };
+                render();
+                return;
+              }
+
+              if (res.status === "invalid_token") {
+                saveSessionToken("");
+                state.userEmail = "";
+                verifyFeedback = {
+                  type: "danger",
+                  message:
+                    res.message ||
+                    "Sesi login Google Anda tidak valid atau telah berakhir. Silakan masuk ulang."
+                };
+                render();
+                return;
+              }
+
+              verifyFeedback = {
+                type: "danger",
+                message: res.message || "Verifikasi gagal. Periksa kembali kode akses kelas Anda."
+              };
+              render();
+            } catch (err) {
+              isVerifyingAccess = false;
+              verifyFeedback = {
+                type: "danger",
+                message:
+                  "Gagal terhubung ke server verifikasi. Periksa koneksi internet Anda lalu coba lagi. (" +
+                  (err && err.message ? err.message : "Network error") +
+                  ")"
+              };
+              render();
+            }
+          };
+
+          btnVerifyLive.addEventListener("click", runLiveVerify);
+          inputCodeLive.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              runLiveVerify();
+            }
+          });
+        }
+      }
+    }
+
+    // Local preview mode events
+    if (cls && cls.active && !liveAuth) {
+      const btnVerify = document.getElementById("btn-verify-code");
+      const inputCode = document.getElementById("input-access-code");
+      if (btnVerify && inputCode) {
+        const verifyAction = () => {
+          const entered = inputCode.value.trim();
+          const expected = String(cls.accessCode || "").trim();
+          const errEl = document.getElementById("access-error");
+          if (!entered) {
+            errEl.textContent = "Silakan masukkan kode akses kelas.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          if (entered.toLowerCase() !== expected.toLowerCase()) {
+            errEl.textContent = "Kode akses tidak sesuai. Periksa kembali kode dari dosen.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          state.enteredAccessCode = entered;
+          state.accessVerified = true;
+          saveDraft();
+          render();
+        };
+        btnVerify.addEventListener("click", verifyAction);
+        inputCode.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            verifyAction();
+          }
+        });
+      }
+
+      const selectGroup = document.getElementById("select-group");
+      if (selectGroup) {
+        selectGroup.addEventListener("change", (e) => {
+          if (e.target.value !== state.groupId) {
+            state.groupId = e.target.value;
+            state.raterName = "";
+            saveDraft();
+            render();
+          }
+        });
+      }
+
+      const selectRater = document.getElementById("select-rater");
+      if (selectRater) {
+        selectRater.addEventListener("change", (e) => {
+          state.raterName = e.target.value;
+          saveDraft();
+          render();
+        });
+      }
+    }
+
+    const btnToIntro = document.getElementById("btn-to-intro");
+    if (btnToIntro) {
+      btnToIntro.addEventListener("click", () => {
+        if (!canProceed) return;
+        currentStepIndex = 1;
+        saveDraft();
+        render();
+        scrollToTop();
+      });
+    }
+  }
+
+  // --- STEP 2: INTRO & GUIDELINES ---
+  function renderIntroStep() {
+    const cls = getSelectedClass();
+    const scaleText = getGroupScaleText();
+    const peers = getPeerNames();
+    const mfdpmCount = isMfdpmEnabled(cls) ? state.mfdpmPairs.length : 0;
+    const totalTargets = CFG.VIGNETTES.length + peers.length + 1 + mfdpmCount;
+
+    const itemsSummaryHtml = CFG.ITEMS.map(
+      (item) => `
+        <div class="intro-item-pill">
+          <code>${escapeHtml(item.id)}</code>
+          <span>${item.title}</span>
+        </div>
+      `
+    ).join("");
+
+    const html = `
+      <section class="card">
+        <h2>Pengantar &amp; Panduan Pengisian <em>Peer Assessment</em></h2>
+        <div class="context-box">
+          <strong>Penilai:</strong> ${escapeHtml(state.raterName)} (${escapeHtml(state.groupId)})
+          ${state.userEmail ? `<br /><strong>Email:</strong> ${escapeHtml(state.userEmail)}` : ""}
+          ${scaleText ? `<br /><strong>Alat Ukur Kelompok:</strong> ${escapeHtml(scaleText)}` : ""}
+        </div>
+
+        <div class="intro-block">
+          <h3>Apa itu <em>Peer Assessment</em> dalam proyek ini?</h3>
+          <p>
+            <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang proyek adaptasi alat ukur selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja nyata di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
+          </p>
+        </div>
+
+        <div class="intro-block">
+          <h3>8 Butir Kontribusi yang Akan Dinilai</h3>
+          <p>
+            Anda akan menilai kontribusi pada <strong>8 tahap utama proyek (<code>B1–B8</code>)</strong> berikut:
+          </p>
+          <div class="intro-items-grid">
+            ${itemsSummaryHtml}
+          </div>
+          <p>
+            Setiap butir menggunakan skala perilaku <strong><code>0</code> hingga <code>3</code></strong> (<em>Tidak berkontribusi</em>, <em>Kontribusi terbatas</em>, <em>Kontribusi sesuai porsi</em>, hingga <em>Kontribusi melampaui porsi</em>). Deskripsi pada tiap pilihan adalah <strong>contoh perilaku</strong> untuk membantu Anda menentukan level yang paling sesuai.
+          </p>
+          <p>
+            Selain itu, pada penilaian rekan sekelompok tersedia <strong>kolom catatan opsional</strong> di setiap butir jika ada hal khusus yang tidak tertangkap oleh rubrik, serta <strong>penilaian kontribusi secara umum (rentang <code>0–10</code>)</strong> di akhir setiap profil/orang yang dinilai.
+          </p>
+        </div>
+
+        <div class="intro-block">
+          <h3>Alur Pengisian yang Akan Anda Lalui (${totalTargets} Bagian)</h3>
+          <ol class="intro-list">
+            <li><strong>Menilai 3 Profil Kasus Fiktif</strong> (Rina, Budi, dan Sari) menggunakan rubrik <code>B1–B8</code> dan skor umum <code>0–10</code>.</li>
+            <li><strong>Menilai ${peers.length} Rekan Sekelompok Anda</strong> (${peers.map(escapeHtml).join(", ")}), mencakup rubrik <code>B1–B8</code> (+ catatan opsional tiap butir), skor umum <code>0–10</code>, serta 2 pertanyaan tambahan singkat.</li>
+            <li><strong>Menilai Kontribusi Diri Sendiri</strong> (${escapeHtml(state.raterName)}) menggunakan rubrik <code>B1–B8</code> dan skor umum <code>0–10</code>.</li>
+            ${
+              mfdpmCount > 0
+                ? `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri) untuk melihat kontribusi relatif antar-anggota pada tiap tahap proyek.</li>`
+                : ""
+            }
+            <li><strong>Meninjau &amp; Mengirimkan Penilaian</strong> setelah memastikan seluruh bagian lengkap.</li>
+          </ol>
+        </div>
+
+        <div class="intro-block">
+          <h3>Mengapa Ada 3 Kasus Tokoh Fiktif?</h3>
+          <p>
+            Sebelum menilai rekan sekelompok, seluruh mahasiswa di kelas akan menilai <strong>3 tokoh fiktif yang sama (Rina, Budi, dan Sari)</strong> yang diceritakan berada dalam satu kelompok proyek bersama Anda. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong>, karena setiap orang bisa memiliki kecenderungan menilai yang lebih ketat atau lebih longgar. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka dan rubrik yang tersedia.
+          </p>
+        </div>
+
+        <div class="alert alert-info" style="margin-top: 0.9rem; margin-bottom: 0;">
+          <strong>Kerahasiaan &amp; Kejujuran Penilaian:</strong><br />
+          Seluruh jawaban, skor, dan catatan yang Anda berikan bersifat <strong>rahasia</strong>, hanya dapat diakses oleh dosen pengampu, dan tidak akan dibagikan secara individual kepada rekan sekelompok Anda. Oleh karena itu, mohon berikan penilaian secara <strong>sungguh-sungguh, jujur, dan asertif</strong> sesuai pengamatan nyata Anda selama proyek berlangsung.
+        </div>
+
+        <div class="actions-bar">
+          <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Ubah Identitas</button>
+          <button type="button" id="btn-start-assessment" class="btn btn-primary">
+            Saya Memahami &amp; Mulai Menilai &rarr;
+          </button>
+        </div>
+      </section>
+    `;
+
+    appRoot.innerHTML = html;
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      currentStepIndex = 0;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+
+    document.getElementById("btn-start-assessment").addEventListener("click", () => {
+      if (!state.startedAt) {
+        state.startedAt = new Date().toISOString();
+      }
+      currentStepIndex = 2;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+  }
+
+  // --- SHARED RUBRIC ITEMS RENDERER ---
+  function renderRubricItemsHtml(targetId, options) {
+    const withNotes = Boolean(options && options.withNotes);
+    return CFG.ITEMS.map((item) => {
+      const currentVal = getRating(targetId, item.id);
+      const noteVal = withNotes ? getItemNote(targetId, item.id) : "";
+      const noteOpen = Boolean(noteVal.trim());
+
+      const optionsHtml = item.options
+        .map((opt) => {
+          const isChecked = currentVal === opt.score;
+          const radioName = `rate_${targetId}_${item.id}`;
+          return `
+            <label class="option-card ${isChecked ? "selected" : ""}">
+              <input
+                type="radio"
+                name="${escapeHtml(radioName)}"
+                value="${opt.score}"
+                data-target="${escapeHtml(targetId)}"
+                data-item="${escapeHtml(item.id)}"
+                ${isChecked ? "checked" : ""}
+              />
+              <div class="option-body">
+                <div class="option-top">
+                  <span class="score-pill">Skor ${opt.score}</span>
+                  <span class="option-label">${escapeHtml(opt.label)}</span>
+                </div>
+                <p class="option-desc">${opt.desc}</p>
+              </div>
+            </label>
+          `;
+        })
+        .join("");
+
+      const noteHtml = withNotes
+        ? `
+          <div class="item-note-section">
+            <button
+              type="button"
+              class="btn-note-toggle"
+              data-note-toggle="${escapeHtml(item.id)}"
+              aria-expanded="${noteOpen ? "true" : "false"}"
+            >
+              ${noteOpen ? "− Sembunyikan catatan tambahan" : "+ Tambah catatan khusus untuk butir ini (opsional)"}
+            </button>
+            <div class="item-note-box ${noteOpen ? "" : "hidden"}" id="note-box-${escapeHtml(item.id)}">
+              <label for="note-input-${escapeHtml(item.id)}">
+                Catatan tambahan ${escapeHtml(item.id)} (opsional, tanpa batas panjang)
+              </label>
+              <textarea
+                id="note-input-${escapeHtml(item.id)}"
+                data-note-target="${escapeHtml(targetId)}"
+                data-note-item="${escapeHtml(item.id)}"
+                placeholder="Tuliskan catatan penilaian khusus yang tidak tertangkap oleh rubrik di atas (jika ada)..."
+              >${escapeHtml(noteVal)}</textarea>
+            </div>
+          </div>
+        `
+        : "";
+
+      return `
+        <article class="item-card" id="card-${escapeHtml(item.id)}" data-item-card="${escapeHtml(item.id)}">
+          <div class="item-header">
+            <span class="item-code">${escapeHtml(item.id)}</span>
+            <h3 class="item-title">${item.title}</h3>
+          </div>
+          <div class="options-grid">
+            ${optionsHtml}
+          </div>
+          <div class="item-error-msg hidden" id="err-${escapeHtml(item.id)}">
+            Pilih salah satu skor (0–3) untuk butir ${escapeHtml(item.id)}.
+          </div>
+          ${noteHtml}
+        </article>
+      `;
+    }).join("");
+  }
+
+  // --- SHARED OVERALL 0-10 RATING RENDERER ---
+  function renderOverallScoreHtml(targetId, promptText) {
+    const current = getOverallScore(targetId);
+    const buttons = [];
+    for (let n = 0; n <= 10; n++) {
+      buttons.push(`
+        <button
+          type="button"
+          class="scale-btn ${current === n ? "selected" : ""}"
+          data-overall-target="${escapeHtml(targetId)}"
+          data-overall-val="${n}"
+          aria-pressed="${current === n ? "true" : "false"}"
+        >${n}</button>
+      `);
+    }
+
+    return `
+      <section class="overall-card" id="card-overall">
+        <h3>Penilaian Kontribusi Secara Umum (0–10)</h3>
+        <p class="overall-prompt">${promptText}</p>
+        <div class="scale-0-10" role="group" aria-label="Skor kontribusi umum 0 sampai 10">
+          ${buttons.join("")}
+        </div>
+        <div class="scale-anchors">
+          <span>0 = Tidak berkontribusi sama sekali</span>
+          <span>10 = Kontribusi sangat luar biasa</span>
+        </div>
+        <div class="item-error-msg hidden" id="err-overall">
+          Mohon pilih salah satu angka dari 0 hingga 10.
+        </div>
+      </section>
+    `;
+  }
+
+  function bindRubricAndOverallInteractions(targetId) {
+    appRoot.querySelectorAll('input[type="radio"][data-item]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        const itemId = e.target.dataset.item;
+        const score = Number(e.target.value);
+        setRating(targetId, itemId, score);
+
+        const card = document.getElementById(`card-${itemId}`);
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById(`err-${itemId}`);
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll(".option-card").forEach((lbl) => {
+            lbl.classList.toggle("selected", lbl.contains(e.target));
+          });
+        }
+      });
+    });
+
+    appRoot.querySelectorAll("[data-overall-val]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = Number(btn.dataset.overallVal);
+        setOverallScore(targetId, val);
+        const card = document.getElementById("card-overall");
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById("err-overall");
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-overall-val]").forEach((b) => {
+            const sel = Number(b.dataset.overallVal) === val;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
+    });
+
+    appRoot.querySelectorAll("[data-note-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const itemId = btn.dataset.noteToggle;
+        const box = document.getElementById(`note-box-${itemId}`);
+        if (!box) return;
+        const willOpen = box.classList.contains("hidden");
+        box.classList.toggle("hidden", !willOpen);
+        btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        btn.textContent = willOpen
+          ? "− Sembunyikan catatan tambahan"
+          : "+ Tambah catatan khusus untuk butir ini (opsional)";
+        if (willOpen) {
+          const ta = document.getElementById(`note-input-${itemId}`);
+          if (ta) ta.focus();
+        }
+      });
+    });
+
+    appRoot.querySelectorAll("textarea[data-note-item]").forEach((ta) => {
+      ta.addEventListener("input", (e) => {
+        setItemNote(e.target.dataset.noteTarget, e.target.dataset.noteItem, e.target.value);
+      });
+    });
+  }
+
+  function validateRubricAndOverallStep(targetId) {
+    let firstMissingEl = null;
+    CFG.ITEMS.forEach((item) => {
+      const card = document.getElementById(`card-${item.id}`);
+      const err = document.getElementById(`err-${item.id}`);
+      const ok = getRating(targetId, item.id) !== null;
+      if (card) card.classList.toggle("item-invalid", !ok);
+      if (err) err.classList.toggle("hidden", ok);
+      if (!ok && !firstMissingEl) firstMissingEl = card;
+    });
+
+    const overallOk = getOverallScore(targetId) !== null;
+    const overallCard = document.getElementById("card-overall");
+    const overallErr = document.getElementById("err-overall");
+    if (overallCard) overallCard.classList.toggle("item-invalid", !overallOk);
+    if (overallErr) overallErr.classList.toggle("hidden", overallOk);
+    if (!overallOk && !firstMissingEl) firstMissingEl = overallCard;
+
+    return firstMissingEl;
+  }
+
+  // --- STEP 3: ANCHORING VIGNETTE ---
+  function renderVignetteStep(step) {
+    const v = step.vignette;
+    const paragraphsHtml = (v.paragraphs || [v.story])
+      .map((p) => `<p>${p}</p>`)
+      .join("");
+
+    const html = `
+      ${
+        CFG.VIGNETTE_CONTEXT
+          ? `<div class="vignette-context-card">${CFG.VIGNETTE_CONTEXT}</div>`
+          : ""
+      }
+
+      <div class="vignette-sticky" id="vignette-sticky">
+        <div class="vignette-sticky-header">
+          <div>
+            <span class="vignette-badge">Profil Kasus ${step.indexInPhase} dari ${step.totalInPhase}</span>
+            <h2 class="vignette-sticky-title">${escapeHtml(v.title)}</h2>
+          </div>
+          <button type="button" id="btn-toggle-story" class="btn-toggle-story" aria-expanded="${!storyCollapsed}">
+            ${storyCollapsed ? "Tampilkan Cerita" : "Sembunyikan Cerita"}
+          </button>
+        </div>
+        <div class="vignette-story-body ${storyCollapsed ? "hidden" : ""}" id="vignette-story-body">
+          ${paragraphsHtml}
+        </div>
+      </div>
+
+      <p class="card-lead" style="margin-bottom: 0.9rem;">
+        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap tahap proyek (<code>B1–B8</code>) dan penilaian kontribusi secara umum (<code>0–10</code>).
+      </p>
+
+      ${renderRubricItemsHtml(v.id, { withNotes: false })}
+
+      ${renderOverallScoreHtml(
+        v.id,
+        `Secara keseluruhan, berapakah skor kontribusi <strong>${escapeHtml(v.name)}</strong> dalam proyek kelompok tersebut pada rentang 0–10?`
+      )}
+
+      <div id="step-alert" class="alert alert-danger hidden"></div>
+
+      <div class="actions-bar">
+        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
+        <button type="button" id="btn-next" class="btn btn-primary">Lanjut &rarr;</button>
+      </div>
+    `;
+
+    appRoot.innerHTML = html;
+    bindRubricAndOverallInteractions(v.id);
+
+    const btnToggle = document.getElementById("btn-toggle-story");
+    const storyBody = document.getElementById("vignette-story-body");
+    btnToggle.addEventListener("click", () => {
+      storyCollapsed = !storyCollapsed;
+      storyBody.classList.toggle("hidden", storyCollapsed);
+      btnToggle.setAttribute("aria-expanded", String(!storyCollapsed));
+      btnToggle.textContent = storyCollapsed ? "Tampilkan Cerita" : "Sembunyikan Cerita";
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      currentStepIndex -= 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      const missingEl = validateRubricAndOverallStep(v.id);
+      const alertEl = document.getElementById("step-alert");
+      if (missingEl) {
+        alertEl.textContent =
+          "Mohon lengkapi semua butir (B1–B8) dan penilaian kontribusi umum (0–10) sebelum melanjutkan.";
+        alertEl.classList.remove("hidden");
+        missingEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      currentStepIndex += 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+  }
+
+  // --- STEP 4: PEER ASSESSMENT ---
+  function renderPeerStep(step) {
+    const peerName = step.peerName;
+    const scaleRaw = getGroupScaleText();
+    const diag = getDiagnostic(peerName);
+    const scaleText = scaleRaw ? ` (${scaleRaw})` : "";
+
+    const html = `
+      <div class="target-banner">
+        <div class="target-kicker">Penilaian Rekan Sekelompok (${step.indexInPhase} dari ${step.totalInPhase})</div>
+        <h2>${escapeHtml(peerName)}</h2>
+        <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
+      </div>
+
+      <p class="card-lead" style="margin-bottom: 0.9rem;">
+        Nilailah kontribusi substantif <strong>${escapeHtml(peerName)}</strong> pada setiap tahap proyek.
+        Jika ada hal penting yang tidak tertangkap oleh rubrik, Anda dapat menambahkan catatan opsional pada masing-masing butir.
+      </p>
+
+      ${renderRubricItemsHtml(peerName, { withNotes: true })}
+
+      ${renderOverallScoreHtml(
+        peerName,
+        `Secara keseluruhan, berapakah skor kontribusi <strong>${escapeHtml(peerName)}</strong> dalam proyek kelompok Anda pada rentang 0–10?`
+      )}
+
+      <section class="diagnostic-card" id="card-diag-tesis">
+        <h3>Pertanyaan Tambahan untuk ${escapeHtml(peerName)}</h3>
+
+        <div class="form-group">
+          <label>
+            1. Apakah alat ukur yang diadaptasi kelompok${scaleRaw ? ` (<em>${escapeHtml(scaleRaw)}</em>)` : ""} merupakan alat ukur untuk tesis <strong>${escapeHtml(peerName)}</strong>?
+          </label>
+          <div class="yn-group">
+            <label class="yn-option ${diag.alat_ukur_tesis === "Ya" ? "selected" : ""}">
+              <input type="radio" name="diag_tesis" value="Ya" ${diag.alat_ukur_tesis === "Ya" ? "checked" : ""} />
+              Ya
+            </label>
+            <label class="yn-option ${diag.alat_ukur_tesis === "Tidak" ? "selected" : ""}">
+              <input type="radio" name="diag_tesis" value="Tidak" ${diag.alat_ukur_tesis === "Tidak" ? "checked" : ""} />
+              Tidak
+            </label>
+          </div>
+          <div class="item-error-msg hidden" id="err-diag-tesis">
+            Mohon pilih Ya atau Tidak.
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="input-catatan-umum">
+            2. Catatan atau gambaran umum mengenai ${escapeHtml(peerName)} <span style="font-weight:400; color: var(--text-muted);">(opsional)</span>
+          </label>
+          <textarea
+            id="input-catatan-umum"
+            placeholder="Anda bisa menuliskan contoh konkret kontribusi atau kendala kerja sama dengan rekan ini (jika ada), bagaimana perilaku-perilaku tertentu atau perubahan sikap rekan Anda selama mengerjakan proyek adaptasi, dan lain-lain..."
+          >${escapeHtml(diag.catatan_umum)}</textarea>
+        </div>
+      </section>
+
+      <div id="step-alert" class="alert alert-danger hidden"></div>
+
+      <div class="actions-bar">
+        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
+        <button type="button" id="btn-next" class="btn btn-primary">Lanjut &rarr;</button>
+      </div>
+    `;
+
+    appRoot.innerHTML = html;
+    bindRubricAndOverallInteractions(peerName);
+
+    appRoot.querySelectorAll('input[name="diag_tesis"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        setDiagnostic(peerName, "alat_ukur_tesis", e.target.value);
+        const card = document.getElementById("card-diag-tesis");
+        card.classList.remove("item-invalid");
+        document.getElementById("err-diag-tesis").classList.add("hidden");
+        appRoot.querySelectorAll(".yn-option").forEach((lbl) => {
+          lbl.classList.toggle("selected", lbl.contains(e.target));
+        });
+      });
+    });
+
+    const taUmum = document.getElementById("input-catatan-umum");
+    taUmum.addEventListener("input", (e) => {
+      setDiagnostic(peerName, "catatan_umum", e.target.value);
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      currentStepIndex -= 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      let firstMissingEl = validateRubricAndOverallStep(peerName);
+      const currentDiag = getDiagnostic(peerName);
+      const tesisOk =
+        currentDiag.alat_ukur_tesis === "Ya" || currentDiag.alat_ukur_tesis === "Tidak";
+      const diagCard = document.getElementById("card-diag-tesis");
+      const diagErr = document.getElementById("err-diag-tesis");
+      diagCard.classList.toggle("item-invalid", !tesisOk);
+      diagErr.classList.toggle("hidden", tesisOk);
+      if (!tesisOk && !firstMissingEl) firstMissingEl = diagCard;
+
+      const alertEl = document.getElementById("step-alert");
+      if (firstMissingEl) {
+        alertEl.textContent =
+          "Mohon lengkapi semua bagian wajib (B1–B8, skor kontribusi umum 0–10, dan pertanyaan alat ukur tesis) sebelum melanjutkan.";
+        alertEl.classList.remove("hidden");
+        firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
+      currentStepIndex += 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+  }
+
+  // --- STEP 5: SELF ASSESSMENT (Neutral, without reflection/diagnostic disclaimer) ---
+  function renderSelfStep(step) {
+    const cls = getSelectedClass();
+    const hasMfdpm = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
+    const scaleRaw = getGroupScaleText();
+    const scaleText = scaleRaw ? ` (${scaleRaw})` : "";
+
+    const html = `
+      <div class="target-banner">
+        <div class="target-kicker">Penilaian Diri Sendiri</div>
+        <h2>${escapeHtml(state.raterName)}</h2>
+        <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
+      </div>
+
+      <p class="card-lead" style="margin-bottom: 0.9rem;">
+        Nilailah kontribusi substantif Anda sendiri pada setiap tahap proyek adaptasi alat ukur berdasarkan rubrik berikut.
+      </p>
+
+      ${renderRubricItemsHtml(step.targetId, { withNotes: false })}
+
+      ${renderOverallScoreHtml(
+        step.targetId,
+        "Secara keseluruhan, berapakah skor kontribusi <strong>Anda sendiri</strong> dalam proyek kelompok ini pada rentang 0–10?"
+      )}
+
+      <div id="step-alert" class="alert alert-danger hidden"></div>
+
+      <div class="actions-bar">
+        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${hasMfdpm ? "Lanjut ke Perbandingan &rarr;" : "Tinjau &amp; Kirim &rarr;"}</button>
+      </div>
+    `;
+
+    appRoot.innerHTML = html;
+    bindRubricAndOverallInteractions(step.targetId);
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      currentStepIndex -= 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      const missingEl = validateRubricAndOverallStep(step.targetId);
+      const alertEl = document.getElementById("step-alert");
+      if (missingEl) {
+        alertEl.textContent =
+          "Mohon lengkapi semua butir (B1–B8) dan penilaian kontribusi umum (0–10) sebelum melanjutkan.";
+        alertEl.classList.remove("hidden");
+        missingEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      currentStepIndex += 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+  }
+
+  // --- STEP 6: MF-DPM PAIRWISE 3-POINT ALLOCATION ---
+  function renderMfdpmStep(step) {
+    const cls = getSelectedClass();
+    const pair = step.pair;
+    const dims = getMfdpmDimensions(cls);
+    const allMembers = [state.raterName, ...getPeerNames()];
+    const shortLeft = formatShortLabel(pair.left, allMembers);
+    const shortRight = formatShortLabel(pair.right, allMembers);
+    const leftBadge = pair.left === state.raterName ? '<span class="self-badge">Anda</span>' : "";
+    const rightBadge = pair.right === state.raterName ? '<span class="self-badge">Anda</span>' : "";
+
+    const cardsHtml = dims
+      .map((dim) => {
+        const chosen = getMfdpmChoice(pair.id, dim.id);
+        const options = [
+          { catY: 3, pts: "3 – 0", sub: `${shortLeft} jauh lebih menonjol` },
+          { catY: 2, pts: "2 – 1", sub: `${shortLeft} sedikit lebih menonjol` },
+          { catY: 1, pts: "1 – 2", sub: `${shortRight} sedikit lebih menonjol` },
+          { catY: 0, pts: "0 – 3", sub: `${shortRight} jauh lebih menonjol` }
+        ];
+
+        const btnsHtml = options
+          .map((o) => {
+            const sel = chosen === o.catY;
+            return `
+              <button
+                type="button"
+                class="mfdpm-btn ${sel ? "selected" : ""}"
+                data-mfdpm-pair="${escapeHtml(pair.id)}"
+                data-mfdpm-dim="${escapeHtml(dim.id)}"
+                data-mfdpm-cat="${o.catY}"
+                aria-pressed="${sel ? "true" : "false"}"
+              >
+                <span class="mfdpm-pts">${o.pts}</span>
+                <span class="mfdpm-sub">${escapeHtml(o.sub)}</span>
+              </button>
+            `;
+          })
+          .join("");
+
+        return `
+          <article class="mfdpm-card" id="mfdpm-card-${escapeHtml(dim.id)}">
+            <div class="item-header">
+              <span class="item-code">${escapeHtml(dim.id)}</span>
+              <h3 class="item-title">${dim.title}</h3>
+            </div>
+            <div class="mfdpm-choices" role="group" aria-label="Pembagian 3 poin untuk ${escapeHtml(dim.plainTitle || dim.id)}">
+              ${btnsHtml}
+            </div>
+            <div class="item-error-msg hidden" id="mfdpm-err-${escapeHtml(dim.id)}">
+              Pilih salah satu pembagian poin untuk ${escapeHtml(dim.id)}.
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    const isLastMfdpm = step.indexInPhase === step.totalInPhase;
+
+    const html = `
+      <div class="mfdpm-sticky-vs">
+        <span class="vignette-badge">Perbandingan Berpasangan ${step.indexInPhase} dari ${step.totalInPhase}</span>
+        <div class="mfdpm-vs-row">
+          <div class="mfdpm-side">
+            <span class="mfdpm-side-label">Sisi Kiri</span>
+            <span class="mfdpm-side-name">${escapeHtml(pair.left)}${leftBadge}</span>
+          </div>
+          <span class="mfdpm-vs-sep">VS</span>
+          <div class="mfdpm-side mfdpm-side-right">
+            <span class="mfdpm-side-label">Sisi Kanan</span>
+            <span class="mfdpm-side-name">${escapeHtml(pair.right)}${rightBadge}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert alert-info" style="margin-bottom: 1rem;">
+        Bagikan tepat <strong>3 poin</strong> antara kedua anggota untuk setiap tahap proyek di bawah ini (tidak ada nilai seri).
+        Jika kontribusi keduanya terasa sangat berdekatan, pilih pembagian tipis <strong>2–1</strong> pada anggota yang sedikit lebih menonjol di tahap tersebut.
+      </div>
+
+      ${cardsHtml}
+
+      <div id="step-alert" class="alert alert-danger hidden"></div>
+
+      <div class="actions-bar">
+        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${
+          isLastMfdpm ? "Tinjau &amp; Kirim &rarr;" : "Lanjut ke Pasangan Berikutnya &rarr;"
+        }</button>
+      </div>
+    `;
+
+    appRoot.innerHTML = html;
+
+    appRoot.querySelectorAll("[data-mfdpm-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pairId = btn.dataset.mfdpmPair;
+        const dimId = btn.dataset.mfdpmDim;
+        const catY = Number(btn.dataset.mfdpmCat);
+        setMfdpmChoice(pairId, dimId, catY);
+
+        const card = document.getElementById(`mfdpm-card-${dimId}`);
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById(`mfdpm-err-${dimId}`);
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-mfdpm-cat]").forEach((b) => {
+            const sel = Number(b.dataset.mfdpmCat) === catY;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      currentStepIndex -= 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      let firstMissingEl = null;
+      dims.forEach((d) => {
+        const card = document.getElementById(`mfdpm-card-${d.id}`);
+        const err = document.getElementById(`mfdpm-err-${d.id}`);
+        const ok = getMfdpmChoice(pair.id, d.id) !== null;
+        if (card) card.classList.toggle("item-invalid", !ok);
+        if (err) err.classList.toggle("hidden", ok);
+        if (!ok && !firstMissingEl) firstMissingEl = card;
+      });
+
+      const alertEl = document.getElementById("step-alert");
+      if (firstMissingEl) {
+        alertEl.textContent =
+          "Mohon pilih pembagian 3 poin untuk seluruh tahap sebelum melanjutkan.";
+        alertEl.classList.remove("hidden");
+        firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
+      currentStepIndex += 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+  }
+
+  // --- STEP 6: REVIEW & SUBMIT ---
+  function renderReviewStep() {
+    const cls = getSelectedClass();
+    const liveAuth = isLiveAuthMode(cls);
+    const rows = [];
+    let allComplete = true;
+
+    steps.forEach((s, idx) => {
+      if (s.type === "vignette") {
+        const ok = isTargetScoresComplete(s.targetId);
+        if (!ok) allComplete = false;
+        rows.push({
+          idx,
+          jenis: "Profil Kasus",
+          nama: `${s.vignette.id} — ${s.vignette.name}`,
+          ok
+        });
+      } else if (s.type === "peer") {
+        const ok = isPeerComplete(s.targetId);
+        if (!ok) allComplete = false;
+        rows.push({
+          idx,
+          jenis: "Rekan",
+          nama: s.peerName,
+          ok
+        });
+      } else if (s.type === "self") {
+        const ok = isTargetScoresComplete(s.targetId);
+        if (!ok) allComplete = false;
+        rows.push({
+          idx,
+          jenis: "Diri Sendiri",
+          nama: state.raterName,
+          ok
+        });
+      } else if (s.type === "mfdpm") {
+        const ok = isMfdpmPairComplete(s.pairId, cls);
+        if (!ok) allComplete = false;
+        rows.push({
+          idx,
+          jenis: "Perbandingan",
+          nama: `${s.pair.left} vs. ${s.pair.right}`,
+          ok
+        });
+      }
+    });
+
+    const tableRowsHtml = rows
+      .map(
+        (r) => `
+          <tr>
+            <td><strong>${escapeHtml(r.nama)}</strong></td>
+            <td>${escapeHtml(r.jenis)}</td>
+            <td>
+              <span class="status-badge ${r.ok ? "status-ok" : "status-missing"}">
+                ${r.ok ? "Lengkap" : "Belum lengkap"}
+              </span>
+            </td>
+            <td style="text-align:right;">
+              <button type="button" class="btn btn-secondary btn-small" data-jump="${r.idx}">
+                Ubah
+              </button>
+            </td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const previewBanner = !liveAuth
+      ? `
+        <div class="alert alert-warning">
+          <strong>Mode Pratinjau Lokal:</strong> <code>googleClientId</code> atau <code>appsScriptUrl</code> belum diisi di <code>config.js</code>.
+          Anda tetap dapat menekan tombol Kirim untuk menguji struktur data dan mengunduh salinan JSON lokal.
+        </div>
+      `
+      : "";
+
+    const reauthBanner =
+      liveAuth && (!googleIdToken || needsReauth)
+        ? `
+          <div class="reauth-inline">
+            <p>
+              <strong>Verifikasi Ulang Akun Google:</strong> Sesi login Google Anda telah berakhir atau perlu diperbarui sebelum mengirim. Klik tombol di bawah untuk masuk kembali dengan akun <strong>${escapeHtml(state.userEmail || "@mail.unpad.ac.id")}</strong> (seluruh jawaban Anda tetap aman tersimpan).
+            </p>
+            <div id="submit-reauth-btn" class="google-signin-btn-wrap"></div>
+          </div>
+        `
+        : "";
+
+    const hasValidSession = !liveAuth || Boolean(googleIdToken);
+    const canSubmit = allComplete && state.commitmentChecked && hasValidSession && !isSubmitting;
+
+    const html = `
+      <section class="card">
+        <h2>Tinjau &amp; Kirim Penilaian</h2>
+        <p class="card-lead">
+          Periksa kembali kelengkapan penilaian Anda sebelum dikirimkan. Setelah terkirim, penilaian tidak dapat dikirim ulang secara mandiri.
+        </p>
+
+        <div class="context-box">
+          <strong>Kelas:</strong> ${escapeHtml(cls ? cls.label : "-")}<br />
+          <strong>Kelompok:</strong> ${escapeHtml(state.groupId)}<br />
+          <strong>Penilai:</strong> ${escapeHtml(state.raterName)}
+          ${state.userEmail ? `<br /><strong>Email:</strong> ${escapeHtml(state.userEmail)}` : ""}
+          ${state.startedAt ? `<br /><strong>Waktu Mulai:</strong> ${escapeHtml(formatLocalDateTime(state.startedAt))}` : ""}
+        </div>
+
+        ${previewBanner}
+
+        <table class="review-table">
+          <thead>
+            <tr>
+              <th>Target Penilaian</th>
+              <th>Kategori</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRowsHtml}
+          </tbody>
+        </table>
+
+        <label class="commitment-box" for="chk-commitment">
+          <input
+            type="checkbox"
+            id="chk-commitment"
+            ${state.commitmentChecked ? "checked" : ""}
+            ${isSubmitting ? "disabled" : ""}
+          />
+          <span>
+            Saya menyatakan bahwa seluruh penilaian yang saya isikan dilakukan dengan <strong>sungguh-sungguh, jujur, dan asertif</strong> sesuai pengamatan saya selama proyek adaptasi alat ukur berlangsung.
+          </span>
+        </label>
+
+        ${reauthBanner}
+
+        <div id="submit-error" class="alert alert-danger hidden"></div>
+
+        <div class="actions-bar">
+          <button type="button" id="btn-prev" class="btn btn-secondary" ${isSubmitting ? "disabled" : ""}>
+            &larr; Kembali
+          </button>
+          <button
+            type="button"
+            id="btn-submit"
+            class="btn btn-primary"
+            ${canSubmit ? "" : "disabled"}
+          >
+            ${
+              isSubmitting
+                ? '<span class="spinner"></span> Mengirim Penilaian...'
+                : liveAuth
+                ? "Kirim Penilaian"
+                : "Simulasikan Kirim (Pratinjau)"
+            }
+          </button>
+        </div>
+      </section>
+    `;
+
+    appRoot.innerHTML = html;
+
+    if (liveAuth && (!googleIdToken || needsReauth)) {
+      mountGoogleSignInButton("submit-reauth-btn", (credential) => {
+        const decoded = decodeJwtPayload(credential);
+        saveSessionToken(credential);
+        if (decoded && decoded.email && !state.userEmail) {
+          state.userEmail = String(decoded.email).trim();
+        }
+        needsReauth = false;
+        render();
+      });
+    }
+
+    appRoot.querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (isSubmitting) return;
+        currentStepIndex = Number(btn.dataset.jump);
+        saveDraft();
+        render();
+        scrollToTop();
+      });
+    });
+
+    const chkCommit = document.getElementById("chk-commitment");
+    const btnSubmit = document.getElementById("btn-submit");
+    chkCommit.addEventListener("change", (e) => {
+      state.commitmentChecked = e.target.checked;
+      saveDraft();
+      btnSubmit.disabled = !(
+        allComplete &&
+        state.commitmentChecked &&
+        hasValidSession &&
+        !isSubmitting
+      );
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      if (isSubmitting) return;
+      currentStepIndex -= 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+
+    btnSubmit.addEventListener("click", handleSubmit);
+  }
+
+  // --- BUILD PAYLOAD FOR APPS SCRIPT ---
+  function buildSubmissionPayload() {
+    const cls = getSelectedClass();
+    const submittedAt = new Date().toISOString();
+    const startedAt = state.startedAt || submittedAt;
+    const durasiDetik = Math.max(
+      0,
+      Math.round((new Date(submittedAt).getTime() - new Date(startedAt).getTime()) / 1000)
+    );
+    const rows = [];
+
+    // 1. Vignettes (V1, V2, V3)
+    CFG.VIGNETTES.forEach((v) => {
+      const r = state.ratings[v.id] || {};
+      rows.push({
+        penilai: state.raterName,
+        yang_dinilai: v.id,
+        kelompok: "Vignette",
+        jenis_target: "Vignette",
+        B1: r.B1,
+        B2: r.B2,
+        B3: r.B3,
+        B4: r.B4,
+        B5: r.B5,
+        B6: r.B6,
+        B7: r.B7,
+        B8: r.B8,
+        skor_umum: getOverallScore(v.id)
+      });
+    });
+
+    // 2. Peers
+    const peers = getPeerNames();
+    const diagnostics = [];
+    peers.forEach((peerName) => {
+      const r = state.ratings[peerName] || {};
+      rows.push({
+        penilai: state.raterName,
+        yang_dinilai: peerName,
+        kelompok: state.groupId,
+        jenis_target: "Peer",
+        B1: r.B1,
+        B2: r.B2,
+        B3: r.B3,
+        B4: r.B4,
+        B5: r.B5,
+        B6: r.B6,
+        B7: r.B7,
+        B8: r.B8,
+        skor_umum: getOverallScore(peerName)
+      });
+
+      const d = getDiagnostic(peerName);
+      const n = state.itemNotes[peerName] || {};
+      diagnostics.push({
+        kelompok: state.groupId,
+        penilai: state.raterName,
+        yang_dinilai: peerName,
+        alat_ukur_tesis: d.alat_ukur_tesis || "",
+        catatan_umum: (d.catatan_umum || "").trim(),
+        catatan_B1: (n.B1 || "").trim(),
+        catatan_B2: (n.B2 || "").trim(),
+        catatan_B3: (n.B3 || "").trim(),
+        catatan_B4: (n.B4 || "").trim(),
+        catatan_B5: (n.B5 || "").trim(),
+        catatan_B6: (n.B6 || "").trim(),
+        catatan_B7: (n.B7 || "").trim(),
+        catatan_B8: (n.B8 || "").trim()
+      });
+    });
+
+    // 3. Self
+    const rSelf = state.ratings[state.raterName] || {};
+    rows.push({
+      penilai: state.raterName,
+      yang_dinilai: state.raterName,
+      kelompok: state.groupId,
+      jenis_target: "Self",
+      B1: rSelf.B1,
+      B2: rSelf.B2,
+      B3: rSelf.B3,
+      B4: rSelf.B4,
+      B5: rSelf.B5,
+      B6: rSelf.B6,
+      B7: rSelf.B7,
+      B8: rSelf.B8,
+      skor_umum: getOverallScore(state.raterName)
+    });
+
+    // 4. MF-DPM Pairwise 3-point allocations
+    const mfdpmRows = [];
+    if (isMfdpmEnabled(cls) && Array.isArray(state.mfdpmPairs)) {
+      const dims = getMfdpmDimensions(cls);
+      state.mfdpmPairs.forEach((pair) => {
+        dims.forEach((dim) => {
+          const catY = getMfdpmChoice(pair.id, dim.id);
+          if (catY === null) return;
+          const decoded = decodeMfdpmCategory(catY);
+          mfdpmRows.push({
+            kelompok: state.groupId,
+            penilai: state.raterName,
+            dimensi: dim.id,
+            target_kiri: pair.left,
+            target_kanan: pair.right,
+            posisi_self: pair.selfPos,
+            poin_kiri: decoded.poin_kiri,
+            poin_kanan: decoded.poin_kanan,
+            kategori_y: decoded.kategori_y,
+            proses1_x: decoded.proses1_x,
+            proses2_z: decoded.proses2_z
+          });
+        });
+      });
+    }
+
+    return {
+      action: "submit",
+      classId: cls ? cls.id : state.classId,
+      classLabel: cls ? cls.label : "",
+      accessCode: state.enteredAccessCode,
+      idToken: googleIdToken,
+      email: state.userEmail,
+      penilai: state.raterName,
+      kelompok: state.groupId,
+      startedAt: startedAt,
+      clientTimestamp: submittedAt,
+      durasiDetik: durasiDetik,
+      rows: rows,
+      diagnostics: diagnostics,
+      mfdpm: mfdpmRows
+    };
+  }
+
+  async function handleSubmit() {
+    if (isSubmitting || !state.commitmentChecked) return;
+    const cls = getSelectedClass();
+    const liveAuth = isLiveAuthMode(cls);
+    const payload = buildSubmissionPayload();
+
+    // Local preview mode
+    if (!liveAuth) {
+      submittedReceipt = {
+        mode: "preview",
+        startedAt: formatLocalDateTime(payload.startedAt),
+        timestamp: formatLocalDateTime(payload.clientTimestamp),
+        durasiDetik: payload.durasiDetik,
+        emailSent: false,
+        email: "",
+        payload: payload
+      };
+      clearDraft();
+      render();
+      scrollToTop();
+      return;
+    }
+
+    if (!googleIdToken) {
+      needsReauth = true;
+      renderReviewStep();
+      return;
+    }
+
+    isSubmitting = true;
+    renderReviewStep();
+
+    try {
+      const response = await fetch(cls.appsScriptUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const rawText = await response.text();
+      let result;
+      try {
+        result = JSON.parse(rawText);
+      } catch (_) {
+        throw new Error(
+          "Server mengembalikan respons yang tidak dikenali. Pastikan URL Web App Google Apps Script sudah benar."
+        );
+      }
+
+      if (result.status === "ok") {
+        submittedReceipt = {
+          mode: "live",
+          startedAt: result.waktuMulai || formatLocalDateTime(payload.startedAt),
+          timestamp: result.timestamp || formatLocalDateTime(payload.clientTimestamp),
+          durasiDetik:
+            typeof result.durasiDetik === "number" ? result.durasiDetik : payload.durasiDetik,
+          submissionId: result.submissionId || "",
+          emailSent: Boolean(result.emailSent),
+          email: result.email || state.userEmail || "",
+          payload: payload
+        };
+        clearDraft();
+        saveSessionToken("");
+        isSubmitting = false;
+        render();
+        scrollToTop();
+        return;
+      }
+
+      if (result.status === "invalid_token") {
+        saveSessionToken("");
+        needsReauth = true;
+        isSubmitting = false;
+        renderReviewStep();
+        const box = document.getElementById("submit-error");
+        box.textContent =
+          result.message ||
+          "Sesi login Google Anda telah kedaluwarsa. Silakan masuk ulang di atas lalu kirim kembali.";
+        box.classList.remove("hidden");
+        return;
+      }
+
+      isSubmitting = false;
+      renderReviewStep();
+      const box = document.getElementById("submit-error");
+      box.textContent =
+        result.message || "Pengiriman gagal diproses oleh server. Silakan coba lagi.";
+      box.classList.remove("hidden");
+    } catch (err) {
+      isSubmitting = false;
+      renderReviewStep();
+      const box = document.getElementById("submit-error");
+      box.textContent =
+        "Gagal terhubung ke server penyimpanan. Periksa koneksi internet Anda lalu coba kirim ulang. (" +
+        (err && err.message ? err.message : "Network error") +
+        ")";
+      box.classList.remove("hidden");
+    }
+  }
+
+  // --- SUCCESS SCREEN ---
+  function renderSuccess() {
+    const rec = submittedReceipt;
+    const p = rec.payload;
+    const isPreview = rec.mode === "preview";
+
+    const emailStatusHtml = !isPreview
+      ? rec.emailSent
+        ? `<div class="alert alert-info">Salinan lengkap jawaban Anda telah dikirimkan ke email <strong>${escapeHtml(rec.email)}</strong>.</div>`
+        : `<div class="alert alert-warning">Data penilaian Anda sudah tersimpan aman, namun pengiriman email salinan otomatis sedang terkendala.</div>`
+      : "";
+
+    appRoot.innerHTML = `
+      <section class="card">
+        <div class="alert ${isPreview ? "alert-warning" : "alert-success"}">
+          <strong>${
+            isPreview
+              ? "Simulasi Pengiriman Selesai (Mode Pratinjau Lokal)"
+              : "Terima kasih! Penilaian Anda telah berhasil diterima dan tersimpan."
+          }</strong>
+        </div>
+
+        <h2>Terima Kasih atas Partisipasi Anda</h2>
+        <p class="card-lead">
+          Masukan Anda sangat berharga dalam menjaga keadilan dan objektivitas evaluasi proyek kelompok. Seluruh jawaban Anda dijaga kerahasiaannya oleh dosen pengampu. 
+        </p>
+
+        ${emailStatusHtml}
+
+        <h3>Ringkasan Pengiriman</h3>
+        <div class="context-box">
+          <strong>Kelas:</strong> ${escapeHtml(p.classLabel)}<br />
+          <strong>Kelompok:</strong> ${escapeHtml(p.kelompok)}<br />
+          <strong>Penilai:</strong> ${escapeHtml(p.penilai)}<br />
+          ${rec.email ? `<strong>Email:</strong> ${escapeHtml(rec.email)}<br />` : ""}
+          <strong>Jumlah Data Tercatat:</strong> ${p.rows.length} bagian (3 Profil Kasus + ${p.diagnostics.length} Rekan + 1 Diri Sendiri)${
+            Array.isArray(p.mfdpm) && p.mfdpm.length > 0
+              ? ` + ${p.mfdpm.length} perbandingan berpasangan`
+              : ""
+          }<br />
+          <strong>Waktu Mulai:</strong> ${escapeHtml(rec.startedAt)}<br />
+          <strong>Waktu Tercatat:</strong> ${escapeHtml(rec.timestamp)}<br />
+          <strong>Durasi Pengisian:</strong> ${escapeHtml(formatDuration(rec.durasiDetik))}
+          ${rec.submissionId ? `<br /><strong>ID Kiriman:</strong> <code>${escapeHtml(rec.submissionId)}</code>` : ""}
+        </div>
+
+        <p class="card-lead" style="margin-bottom: 0.5rem;">
+          ${
+            isPreview
+              ? "Anda dapat mengunduh salinan ringkasan lokal (JSON) atau mengulang uji coba pratinjau."
+              : "Anda dapat menutup halaman ini sekarang."
+          }
+        </p>
+
+        ${
+          isPreview
+            ? `
+              <div class="actions-bar">
+                <button type="button" id="btn-download-json" class="btn btn-secondary">
+                  Unduh Salinan Ringkasan (JSON)
+                </button>
+                <button type="button" id="btn-new-preview" class="btn btn-primary">Uji Lagi dari Awal</button>
+              </div>
+            `
+            : ""
+        }
+      </section>
+    `;
+
+    const btnDownload = document.getElementById("btn-download-json");
+    if (btnDownload) {
+      btnDownload.addEventListener("click", () => {
+        const safeName = p.penilai.replace(/[^a-zA-Z0-9_-]+/g, "_");
+        const blob = new Blob([JSON.stringify(p, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `peer_assessment_${safeName}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+    }
+
+    const btnNew = document.getElementById("btn-new-preview");
+    if (btnNew) {
+      btnNew.addEventListener("click", () => {
+        submittedReceipt = null;
+        state = createEmptyState();
+        currentStepIndex = 0;
+        render();
+        scrollToTop();
+      });
+    }
+  }
+
+  // Global reset draft button
+  btnResetDraft.addEventListener("click", () => {
+    const ok = window.confirm(
+      "Hapus draf yang tersimpan di browser ini dan mulai ulang dari awal?"
+    );
+    if (!ok) return;
+    clearDraft();
+    saveSessionToken("");
+    submittedReceipt = null;
+    verifyFeedback = null;
+    needsReauth = false;
+    state = createEmptyState();
+    currentStepIndex = 0;
+    storyCollapsed = false;
+    render();
+    scrollToTop();
+  });
+
+  // Initialize
+  loadDraft();
+  render();
+})();

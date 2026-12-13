@@ -5,6 +5,7 @@ project:
     - "images/**"
     - "theme-controls.js"
     - "icon/**"
+    - "peer-assessment/**"
 
 website:
   title: "rahmuldam"

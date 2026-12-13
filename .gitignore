@@ -8,3 +8,5 @@ _quarto.yml.backup
 .Rproj.user/
 /.quarto/
 **/*.quarto_ipynb
+# Data mahasiswa & hasil peer assessment (privasi)
+peer_assessment_adaptasi/

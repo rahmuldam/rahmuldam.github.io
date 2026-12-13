@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Peer Assessment — Proyek Adaptasi Alat Ukur</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1 id="site-title">Peer Assessment Proyek Adaptasi Alat Ukur</h1>
+        <p id="site-subtitle" class="subtitle">Penilaian Kontribusi Substantif Anggota Kelompok</p>
+      </div>
+      <button type="button" id="btn-reset-draft" class="btn-link-subtle hidden" title="Hapus draf tersimpan di browser ini">
+        Mulai Ulang
+      </button>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Progress Indicator -->
+    <nav id="progress-wrapper" class="progress-card hidden" aria-label="Progres pengisian">
+      <div class="progress-meta">
+        <span id="progress-step-label" class="progress-label">Langkah 1</span>
+        <span id="progress-fraction" class="progress-fraction">0%</span>
+      </div>
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-role">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+      <ol id="phase-pills" class="phase-pills">
+        <li data-phase="identity">1. Identitas</li>
+        <li data-phase="intro">2. Pengantar</li>
+        <li data-phase="vignette">3. Profil Kasus</li>
+        <li data-phase="peer">4. Rekan</li>
+        <li data-phase="self">5. Diri Sendiri</li>
+        <li data-phase="mfdpm">6. Perbandingan</li>
+        <li data-phase="review">7. Kirim</li>
+      </ol>
+    </nav>
+
+    <!-- Dynamic Step Container -->
+    <div id="app-root"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Progres pengisian tersimpan otomatis di browser Anda hingga formulir dikirimkan.</p>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
