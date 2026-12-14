@@ -1518,13 +1518,29 @@
   }
 
   // --- ATTENTION CHECKER 1 (BARS / PEER) ---
-  function renderAc1CardHtml() {
+  function renderAc1CardHtml(badgeCode) {
     const currentVal = getAcChoice("ac1");
     const acOptions = [
-      { score: 0, label: "Tidak berkontribusi" },
-      { score: 1, label: "Kontribusi terbatas" },
-      { score: 2, label: "Kontribusi sesuai porsi" },
-      { score: 3, label: "Kontribusi melampaui porsi" }
+      {
+        score: 0,
+        label: "Tidak berkontribusi",
+        desc: "Misalnya: Untuk memastikan seluruh deskripsi rubrik dibaca dengan cermat, jangan memilih skor nol pada bagian ini; silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
+      },
+      {
+        score: 1,
+        label: "Kontribusi terbatas",
+        desc: "Misalnya: Opsi ini bukan pilihan yang diminta untuk pengecekan ketelitian membaca rubrik; silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
+      },
+      {
+        score: 2,
+        label: "Kontribusi sesuai porsi",
+        desc: "Misalnya: Pilih opsi ini (<strong>Kontribusi sesuai porsi</strong>) untuk menunjukkan bahwa Anda membaca deskripsi rubrik pada setiap tahap dengan cermat."
+      },
+      {
+        score: 3,
+        label: "Kontribusi melampaui porsi",
+        desc: "Misalnya: Meskipun skor tertinggi sering dipilih secara otomatis, pada baris ini silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
+      }
     ];
 
     const optionsHtml = acOptions
@@ -1544,7 +1560,7 @@
                 <span class="score-pill">Skor ${opt.score}</span>
                 <span class="option-label">${escapeHtml(opt.label)}</span>
               </div>
-              <p class="option-desc">Pilih skor ${opt.score} (${escapeHtml(opt.label)}).</p>
+              <p class="option-desc">${opt.desc}</p>
             </div>
           </label>
         `;
@@ -1554,14 +1570,14 @@
     return `
       <article class="item-card" id="card-ac1">
         <div class="item-header">
-          <span class="item-code">&bull;</span>
-          <h3 class="item-title">Untuk memastikan setiap pernyataan terbaca dengan cermat, pilih <strong>Kontribusi sesuai porsi (Skor 2)</strong> pada baris ini</h3>
+          <span class="item-code">${escapeHtml(badgeCode || "B4a")}</span>
+          <h3 class="item-title">Ketelitian Membaca Pernyataan</h3>
         </div>
         <div class="options-grid">
           ${optionsHtml}
         </div>
         <div class="item-error-msg hidden" id="err-ac1">
-          Pilih salah satu opsi untuk melanjutkan.
+          Pilih salah satu skor (0–3) untuk butir ${escapeHtml(badgeCode || "B4a")}.
         </div>
       </article>
     `;
@@ -1649,7 +1665,7 @@
       `;
 
       if (includeAc1 && idx === ac1InsertAfterIdx) {
-        return cardHtml + renderAc1CardHtml();
+        return cardHtml + renderAc1CardHtml(`${item.id}a`);
       }
       return cardHtml;
     }).join("");
@@ -2208,13 +2224,33 @@
   }
 
   // --- ATTENTION CHECKER 2 (MF-DPM) ---
-  function renderAc2CardHtml() {
+  function renderAc2CardHtml(badgeCode, shortLeft, shortRight) {
     const chosen = getAcChoice("ac2");
     const acOptions = [
-      { catY: 3, pts: "3 – 0", subDesktop: "Pembagian 3 – 0", subMobile: "3 – 0" },
-      { catY: 2, pts: "2 – 1", subDesktop: "Pembagian 2 – 1", subMobile: "2 – 1" },
-      { catY: 1, pts: "1 – 2", subDesktop: "Pembagian 1 – 2", subMobile: "1 – 2" },
-      { catY: 0, pts: "0 – 3", subDesktop: "Pembagian 0 – 3", subMobile: "0 – 3" }
+      {
+        catY: 3,
+        pts: "3 – 0",
+        subDesktop: `${shortLeft} jauh lebih berkontribusi`,
+        subMobile: "\u2190 Jauh lebih"
+      },
+      {
+        catY: 2,
+        pts: "2 – 1",
+        subDesktop: `${shortLeft} sedikit lebih berkontribusi`,
+        subMobile: "\u2190 Sedikit lebih"
+      },
+      {
+        catY: 1,
+        pts: "1 – 2",
+        subDesktop: `${shortRight} sedikit lebih berkontribusi`,
+        subMobile: "Sedikit lebih \u2192"
+      },
+      {
+        catY: 0,
+        pts: "0 – 3",
+        subDesktop: `${shortRight} jauh lebih berkontribusi`,
+        subMobile: "Jauh lebih \u2192"
+      }
     ];
 
     const btnsHtml = acOptions
@@ -2238,14 +2274,14 @@
     return `
       <article class="mfdpm-card" id="mfdpm-card-ac2">
         <div class="item-header">
-          <span class="item-code">&bull;</span>
-          <h3 class="item-title">Untuk memastikan setiap baris terbaca dengan cermat, silakan pilih <strong>1 – 2</strong> pada baris ini</h3>
+          <span class="item-code">${escapeHtml(badgeCode || "K2a")}</span>
+          <h3 class="item-title">Ketelitian Pengisian — Pilih 1 – 2</h3>
         </div>
-        <div class="mfdpm-choices" role="group" aria-label="Pilih pembagian 1 – 2">
+        <div class="mfdpm-choices" role="group" aria-label="Ketelitian Pengisian — Pilih 1 – 2">
           ${btnsHtml}
         </div>
         <div class="item-error-msg hidden" id="mfdpm-err-ac2">
-          Pilih salah satu tombol untuk melanjutkan.
+          Pilih salah satu pembagian poin untuk ${escapeHtml(badgeCode || "K2a")}.
         </div>
       </article>
     `;
@@ -2257,7 +2293,9 @@
     const pair = step.pair;
     const dims = getMfdpmDimensions(cls);
     const includeAc2 = step.indexInPhase === getAc2PairIndex(step.totalInPhase);
-    const ac2InsertAfterIdx = Math.min(1, Math.max(0, dims.length - 1));
+    const ac2InsertAfterIdx = dims.length > 3
+      ? Math.max(0, Math.floor(dims.length / 2) - 1)
+      : Math.min(1, Math.max(0, dims.length - 1));
     const allMembers = [state.raterName, ...getPeerNames()];
     const shortLeft = formatShortLabel(pair.left, allMembers);
     const shortRight = formatShortLabel(pair.right, allMembers);
@@ -2330,7 +2368,7 @@
         `;
 
         if (includeAc2 && idx === ac2InsertAfterIdx) {
-          return cardHtml + renderAc2CardHtml();
+          return cardHtml + renderAc2CardHtml(`${dim.id}a`, shortLeft, shortRight);
         }
         return cardHtml;
       })
