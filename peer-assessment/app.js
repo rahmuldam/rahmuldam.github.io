@@ -730,6 +730,13 @@
       });
     }
     ensureMfdpmPairs(cls);
+    if (isCsaEnabled(cls) && getCsaMembers().length >= 2) {
+      list.push({
+        type: "csa",
+        phase: "csa",
+        label: "Distribusi Poin Kelompok"
+      });
+    }
     if (isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0) {
       state.mfdpmPairs.forEach((pair, idx) => {
         list.push({
@@ -741,13 +748,6 @@
           totalInPhase: state.mfdpmPairs.length,
           label: `Perbandingan Berpasangan ${idx + 1} dari ${state.mfdpmPairs.length}`
         });
-      });
-    }
-    if (isCsaEnabled(cls) && getCsaMembers().length >= 2) {
-      list.push({
-        type: "csa",
-        phase: "csa",
-        label: "Distribusi Poin Kelompok"
       });
     }
     list.push({ type: "review", phase: "review", label: "Tinjau & Kirim" });
@@ -927,7 +927,7 @@
     progressFill.style.width = `${pct}%`;
     progressBarRole.setAttribute("aria-valuenow", String(pct));
 
-    const phaseOrder = ["identity", "intro", "vignette", "peer", "self", "mfdpm", "csa", "review"];
+    const phaseOrder = ["identity", "intro", "vignette", "peer", "self", "csa", "mfdpm", "review"];
     const activePhaseIdx = phaseOrder.indexOf(step ? step.phase : "identity");
     const csaOn = isCsaEnabled(cls);
     phasePills.querySelectorAll("li").forEach((li) => {
@@ -1147,13 +1147,13 @@
                 <li><strong>${peers.length} Rekan Sekelompok:</strong> ${peers.map(escapeHtml).join(", ")}</li>
                 <li><strong>Penilaian Diri Sendiri:</strong> ${escapeHtml(state.raterName)}</li>
                 ${
-                  mfdpmCount > 0
-                    ? `<li><strong>Perbandingan Berpasangan:</strong> ${mfdpmCount} pasangan anggota (pembagian 3 poin)</li>`
+                  csaOn
+                    ? `<li><strong>Distribusi Poin Kelompok:</strong> membagikan ${csaTotalPts} poin di setiap tahap proyek</li>`
                     : ""
                 }
                 ${
-                  csaOn
-                    ? `<li><strong>Distribusi Poin Kelompok:</strong> membagikan ${csaTotalPts} poin di setiap tahap proyek</li>`
+                  mfdpmCount > 0
+                    ? `<li><strong>Perbandingan Berpasangan:</strong> ${mfdpmCount} pasangan anggota (pembagian 3 poin)</li>`
                     : ""
                 }
               </ul>
@@ -1591,13 +1591,13 @@
             <li><strong>Menilai ${peers.length} Rekan Sekelompok Anda</strong> (${peers.map(escapeHtml).join(", ")}), mencakup rubrik <code>${escapeHtml(itemRange)}</code> (+ catatan opsional tiap butir), penilaian umum 4 aspek (<code>0–5</code> bintang), serta ${askTesis ? "2 pertanyaan tambahan singkat" : "catatan umum opsional"}.</li>
             <li><strong>Menilai Kontribusi Diri Sendiri</strong> (${escapeHtml(state.raterName)}) menggunakan rubrik <code>${escapeHtml(itemRange)}</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
             ${
-              mfdpmCount > 0
-                ? `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri) untuk melihat kontribusi relatif antar-anggota pada tiap tahap proyek.</li>`
+              csaOn
+                ? `<li><strong>Distribusi Poin Kelompok (${csaTotalPts} Poin per Tahap)</strong> — membagikan tepat <strong>${csaTotalPts} poin</strong> kepada seluruh anggota kelompok (termasuk diri sendiri) pada setiap tahap <code>${escapeHtml(itemRange)}</code> tanpa pembagian sama rata.</li>`
                 : ""
             }
             ${
-              csaOn
-                ? `<li><strong>Distribusi Poin Kelompok (${csaTotalPts} Poin per Tahap)</strong> — membagikan tepat <strong>${csaTotalPts} poin</strong> kepada seluruh anggota kelompok (termasuk diri sendiri) pada setiap tahap <code>${escapeHtml(itemRange)}</code> tanpa pembagian sama rata.</li>`
+              mfdpmCount > 0
+                ? `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri) untuk melihat kontribusi relatif antar-anggota pada tiap tahap proyek.</li>`
                 : ""
             }
             <li><strong>Meninjau &amp; Mengirimkan Penilaian</strong> setelah memastikan seluruh bagian lengkap.</li>
@@ -2289,6 +2289,7 @@
     const cls = getSelectedClass();
     const itemRange = getItemRangeText(cls);
     const projectLabel = getProjectLabel(cls);
+    const hasCsa = isCsaEnabled(cls) && getCsaMembers().length >= 2;
     const hasMfdpm = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
     const scaleRaw = getGroupScaleText();
     const scaleText = scaleRaw ? ` (${scaleRaw})` : "";
@@ -2320,7 +2321,13 @@
 
       <div class="actions-bar">
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
-        <button type="button" id="btn-next" class="btn btn-primary">${hasMfdpm ? "Lanjut ke Perbandingan &rarr;" : "Tinjau &amp; Kirim &rarr;"}</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${
+          hasCsa
+            ? "Lanjut ke Distribusi Poin &rarr;"
+            : hasMfdpm
+            ? "Lanjut ke Perbandingan &rarr;"
+            : "Tinjau &amp; Kirim &rarr;"
+        }</button>
       </div>
     `;
 
@@ -2521,7 +2528,6 @@
       .join("");
 
     const isLastMfdpm = step.indexInPhase === step.totalInPhase;
-    const csaOn = isCsaEnabled(cls) && getCsaMembers().length >= 2;
 
     const html = `
       <div class="mfdpm-sticky-vs">
@@ -2551,11 +2557,7 @@
       <div class="actions-bar">
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
         <button type="button" id="btn-next" class="btn btn-primary">${
-          isLastMfdpm
-            ? csaOn
-              ? "Lanjut ke Distribusi Poin &rarr;"
-              : "Tinjau &amp; Kirim &rarr;"
-            : "Lanjut ke Pasangan Berikutnya &rarr;"
+          isLastMfdpm ? "Tinjau &amp; Kirim &rarr;" : "Lanjut ke Pasangan Berikutnya &rarr;"
         }</button>
       </div>
     `;
@@ -2741,6 +2743,8 @@
       })
       .join("");
 
+    const hasMfdpm = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
+
     const html = `
       <div class="target-banner">
         <div class="target-kicker">Distribusi Poin Kelompok (${totalPts} Poin per Tahap)</div>
@@ -2759,7 +2763,9 @@
 
       <div class="actions-bar">
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
-        <button type="button" id="btn-next" class="btn btn-primary">Tinjau &amp; Kirim &rarr;</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${
+          hasMfdpm ? "Lanjut ke Perbandingan &rarr;" : "Tinjau &amp; Kirim &rarr;"
+        }</button>
       </div>
     `;
 
