@@ -1329,6 +1329,135 @@ textarea {
   margin: 0;
 }
 
+/* Course Identity Badge */
+.course-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  margin-bottom: 0.7rem;
+}
+
+/* Intro Section Line Icons */
+.intro-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.intro-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+/* Target Avatar Initials (Peer & Self) */
+.target-banner-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.target-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent-border);
+  flex-shrink: 0;
+}
+
+.target-avatar-self {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+/* Subtle Step Transition */
+@keyframes stepFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.step-enter {
+  animation: stepFadeIn 180ms ease-out;
+}
+
+/* Animated Success Checkmark */
+.success-hero {
+  display: flex;
+  justify-content: center;
+  margin: 0.25rem 0 0.85rem;
+}
+
+.success-check-svg {
+  width: 56px;
+  height: 56px;
+}
+
+.success-check-circle {
+  stroke: var(--success);
+  stroke-width: 2.5;
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  fill: var(--success-bg);
+  animation: checkCircle 0.45s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+
+.success-check-tick {
+  stroke: var(--success);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: checkTick 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.32s forwards;
+}
+
+@keyframes checkCircle {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes checkTick {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-enter {
+    animation: none;
+  }
+  .success-check-circle,
+  .success-check-tick {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
 /* Responsive */
 @media (max-width: 600px) {
   .site-header h1 {

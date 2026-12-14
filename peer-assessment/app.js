@@ -104,6 +104,7 @@
   let storyCollapsed = false;
   let submittedReceipt = null;
   let gisWaitTimer = null;
+  let lastRenderedKey = "";
 
   function createEmptyState() {
     return {
@@ -234,6 +235,44 @@
     const items = getClassItems(cls);
     if (!items.length) return "B1–B8";
     return `${items[0].id}–${items[items.length - 1].id}`;
+  }
+
+  function getInitials(name) {
+    const words = String(name || "")
+      .trim()
+      .replace(/[.,;:()]+/g, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (words.length === 0) return "?";
+    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+    return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+  }
+
+  function getCourseBadgeText(cls) {
+    if (!cls) return "";
+    const prog = cls.program ? `${cls.program} · ` : "";
+    const sec = cls.shortLabel ? ` · ${cls.shortLabel}` : "";
+    return `${prog}${cls.course || cls.label}${sec}`;
+  }
+
+  function svgIcon(name) {
+    const common = 'class="intro-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    if (name === "info") {
+      return `<svg ${common}><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+    }
+    if (name === "list") {
+      return `<svg ${common}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>`;
+    }
+    if (name === "route") {
+      return `<svg ${common}><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`;
+    }
+    if (name === "users") {
+      return `<svg ${common}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+    }
+    if (name === "shield") {
+      return `<svg ${common}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
+    }
+    return "";
   }
 
   function getAc1PeerIndex(totalPeers) {
@@ -789,13 +828,14 @@
     buildSteps();
     updateHeaderAndProgress();
 
+    const step = steps[currentStepIndex];
+    const renderKey = submittedReceipt ? "success" : `${currentStepIndex}:${step ? step.type : ""}`;
+    const shouldAnimate = renderKey !== lastRenderedKey;
+    lastRenderedKey = renderKey;
+
     if (submittedReceipt) {
       renderSuccess();
-      return;
-    }
-
-    const step = steps[currentStepIndex];
-    if (!step || step.type === "identity") {
+    } else if (!step || step.type === "identity") {
       renderIdentityStep();
     } else if (step.type === "intro") {
       renderIntroStep();
@@ -809,6 +849,14 @@
       renderMfdpmStep(step);
     } else if (step.type === "review") {
       renderReviewStep();
+    }
+
+    if (shouldAnimate) {
+      appRoot.classList.remove("step-enter");
+      void appRoot.offsetWidth;
+      appRoot.classList.add("step-enter");
+    } else {
+      appRoot.classList.remove("step-enter");
     }
   }
 
@@ -839,6 +887,7 @@
 
     let bodyHtml = `
       <section class="card">
+        ${cls && cls.active ? `<div class="course-badge">${escapeHtml(getCourseBadgeText(cls))}</div>` : ""}
         <h2>1. Pilih Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
           ${
@@ -1363,6 +1412,7 @@
 
     const html = `
       <section class="card">
+        ${cls ? `<div class="course-badge">${escapeHtml(getCourseBadgeText(cls))}</div>` : ""}
         <h2>Pengantar &amp; Panduan Pengisian <em>Peer Assessment</em></h2>
         <div class="context-box">
           <strong>Penilai:</strong> ${escapeHtml(state.raterName)} (${escapeHtml(state.groupId)})
@@ -1371,14 +1421,14 @@
         </div>
 
         <div class="intro-block">
-          <h3>Apa itu <em>Peer Assessment</em> dalam proyek ini?</h3>
+          <h3 class="intro-heading">${svgIcon("info")}<span>Apa itu <em>Peer Assessment</em> dalam proyek ini?</span></h3>
           <p>
             <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang ${escapeHtml(projectLabel)} selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja nyata di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
           </p>
         </div>
 
         <div class="intro-block">
-          <h3>${items.length} Butir Kontribusi yang Akan Dinilai</h3>
+          <h3 class="intro-heading">${svgIcon("list")}<span>${items.length} Butir Kontribusi yang Akan Dinilai</span></h3>
           <p>
             Anda akan menilai kontribusi pada <strong>${items.length} tahap utama proyek (<code>${escapeHtml(itemRange)}</code>)</strong> berikut:
           </p>
@@ -1394,7 +1444,7 @@
         </div>
 
         <div class="intro-block">
-          <h3>Alur Pengisian yang Akan Anda Lalui (${totalTargets} Bagian)</h3>
+          <h3 class="intro-heading">${svgIcon("route")}<span>Alur Pengisian yang Akan Anda Lalui (${totalTargets} Bagian)</span></h3>
           <ol class="intro-list">
             <li><strong>Menilai ${vignettes.length} Profil Kasus Fiktif</strong> (${vignetteNames}) menggunakan rubrik <code>${escapeHtml(itemRange)}</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
             <li><strong>Menilai ${peers.length} Rekan Sekelompok Anda</strong> (${peers.map(escapeHtml).join(", ")}), mencakup rubrik <code>${escapeHtml(itemRange)}</code> (+ catatan opsional tiap butir), penilaian umum 4 aspek (<code>0–5</code> bintang), serta ${askTesis ? "2 pertanyaan tambahan singkat" : "catatan umum opsional"}.</li>
@@ -1409,14 +1459,14 @@
         </div>
 
         <div class="intro-block">
-          <h3>Mengapa Ada ${vignettes.length} Kasus Tokoh Fiktif?</h3>
+          <h3 class="intro-heading">${svgIcon("users")}<span>Mengapa Ada ${vignettes.length} Kasus Tokoh Fiktif?</span></h3>
           <p>
             Sebelum menilai rekan sekelompok, seluruh mahasiswa di kelas akan menilai <strong>${vignettes.length} tokoh fiktif yang sama (${vignetteNames})</strong> yang diceritakan berada dalam satu kelompok proyek bersama Anda. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong>, karena setiap orang bisa memiliki kecenderungan menilai yang lebih ketat atau lebih longgar. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka dan rubrik yang tersedia.
           </p>
         </div>
 
         <div class="alert alert-info" style="margin-top: 0.9rem; margin-bottom: 0;">
-          <strong>Kerahasiaan &amp; Kejujuran Penilaian:</strong><br />
+          <div class="intro-heading" style="margin-bottom: 0.35rem;">${svgIcon("shield")}<strong>Kerahasiaan &amp; Kejujuran Penilaian:</strong></div>
           Seluruh jawaban, skor, dan catatan yang Anda berikan bersifat <strong>rahasia</strong>, hanya dapat diakses oleh dosen pengampu, dan tidak akan dibagikan secara individual kepada rekan sekelompok Anda. Oleh karena itu, mohon berikan penilaian secara <strong>sungguh-sungguh, jujur, dan asertif</strong> sesuai pengamatan nyata Anda selama proyek berlangsung.
         </div>
 
@@ -1949,9 +1999,14 @@
 
     const html = `
       <div class="target-banner">
-        <div class="target-kicker">Penilaian Rekan Sekelompok (${step.indexInPhase} dari ${step.totalInPhase})</div>
-        <h2>${escapeHtml(peerName)}</h2>
-        <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
+        <div class="target-banner-inner">
+          <div class="target-avatar" aria-hidden="true">${escapeHtml(getInitials(peerName))}</div>
+          <div>
+            <div class="target-kicker">Penilaian Rekan Sekelompok (${step.indexInPhase} dari ${step.totalInPhase})</div>
+            <h2>${escapeHtml(peerName)}</h2>
+            <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
+          </div>
+        </div>
       </div>
 
       <p class="card-lead" style="margin-bottom: 0.9rem;">
@@ -2078,9 +2133,14 @@
 
     const html = `
       <div class="target-banner">
-        <div class="target-kicker">Penilaian Diri Sendiri</div>
-        <h2>${escapeHtml(state.raterName)}</h2>
-        <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
+        <div class="target-banner-inner">
+          <div class="target-avatar target-avatar-self" aria-hidden="true">${escapeHtml(getInitials(state.raterName))}</div>
+          <div>
+            <div class="target-kicker">Penilaian Diri Sendiri</div>
+            <h2>${escapeHtml(state.raterName)}</h2>
+            <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
+          </div>
+        </div>
       </div>
 
       <p class="card-lead" style="margin-bottom: 0.9rem;">
@@ -2916,6 +2976,18 @@
 
     appRoot.innerHTML = `
       <section class="card">
+        ${
+          !isPreview
+            ? `
+              <div class="success-hero" aria-hidden="true">
+                <svg class="success-check-svg" viewBox="0 0 52 52">
+                  <circle class="success-check-circle" cx="26" cy="26" r="24" />
+                  <path class="success-check-tick" d="M15 27l7 7 15-15" />
+                </svg>
+              </div>
+            `
+            : ""
+        }
         <div class="alert ${isPreview ? "alert-warning" : "alert-success"}">
           <strong>${
             isPreview
