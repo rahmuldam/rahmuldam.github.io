@@ -43,6 +43,12 @@ window.PEER_ASSESSMENT_CONFIG = {
         // Untuk S1 (4-5 orang/kelompok), dapat diganti array klaster 3-4 dimensi agar ringkas.
         dimensions: "all_items"
       },
+      csa: {
+        enabled: true,
+        pointsPerMember: 10,
+        includeSelf: true,
+        allowEqualSplit: false
+      },
       // Hanya dipakai saat Mode Pratinjau Lokal (ketika googleClientId / appsScriptUrl masih kosong).
       // Pada mode live, daftar kelompok & mahasiswa diambil otomatis dari tab `roster` Google Sheets.
       previewGroups: [
@@ -87,6 +93,12 @@ window.PEER_ASSESSMENT_CONFIG = {
             plainTitle: "Klaster 3 — Presentasi Responsi & Pelaporan (B6–B7)"
           }
         ]
+      },
+      csa: {
+        enabled: true,
+        pointsPerMember: 10,
+        includeSelf: true,
+        allowEqualSplit: false
       },
       vignetteContext:
         "<strong>Bayangkan Anda berada dalam satu kelompok penelitian eksperimen bersama tiga rekan: Dimas, Nadia, dan Fajar.</strong> Sejak awal semester, kelompok Anda sepakat membagi tugas secara merata di setiap tahap—mulai dari eksplorasi topik, penyusunan proposal UTS, pengembangan material dan uji coba prosedur, pengambilan data partisipan, analisis data, responsi, hingga penulisan laporan akhir dan manuskrip jurnal.",

@@ -137,7 +137,9 @@
       // MF-DPM pairwise comparison state
       mfdpmSignature: "",
       mfdpmPairs: [],
-      mfdpmResponses: {}
+      mfdpmResponses: {},
+      // CSA (Constant-Sum Allocation 10*Mg per item)
+      csaResponses: {}
     };
   }
 
@@ -454,6 +456,123 @@
     return true;
   }
 
+  // --- CSA (Constant-Sum Allocation 10*Mg per item) HELPERS ---
+  function isCsaEnabled(cls) {
+    return Boolean(cls && cls.csa && cls.csa.enabled);
+  }
+
+  function getCsaMembers() {
+    if (!state.raterName) return [];
+    return [state.raterName, ...getPeerNames()];
+  }
+
+  function getCsaTotalPoints(cls) {
+    const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
+    return perMember * getCsaMembers().length;
+  }
+
+  function getCsaValue(itemId, memberName) {
+    if (!state.csaResponses || !state.csaResponses[itemId]) return null;
+    const raw = state.csaResponses[itemId][memberName];
+    if (raw === null || raw === undefined || raw === "") return null;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  }
+
+  function setCsaValue(itemId, memberName, val) {
+    if (!state.csaResponses || typeof state.csaResponses !== "object") {
+      state.csaResponses = {};
+    }
+    if (!state.csaResponses[itemId] || typeof state.csaResponses[itemId] !== "object") {
+      state.csaResponses[itemId] = {};
+    }
+    if (val === null || val === undefined || val === "") {
+      delete state.csaResponses[itemId][memberName];
+    } else {
+      state.csaResponses[itemId][memberName] = val;
+    }
+    saveDraft();
+  }
+
+  function evaluateCsaItem(itemId, cls) {
+    const activeCls = cls || getSelectedClass();
+    const members = getCsaMembers();
+    const total = getCsaTotalPoints(activeCls);
+    const allowEqualSplit = Boolean(activeCls && activeCls.csa && activeCls.csa.allowEqualSplit);
+
+    let allFilled = true;
+    let sum = 0;
+    const vals = [];
+    members.forEach((m) => {
+      const v = getCsaValue(itemId, m);
+      if (v === null) {
+        allFilled = false;
+      } else {
+        sum += v;
+        vals.push(v);
+      }
+    });
+
+    const remaining = total - sum;
+    const isEqualSplit =
+      allFilled &&
+      members.length >= 2 &&
+      sum === total &&
+      vals.every((v) => v === vals[0]);
+
+    if (!allFilled) {
+      return {
+        complete: false,
+        sum,
+        total,
+        remaining,
+        isEqualSplit: false,
+        ok: false,
+        message: `Isi angka untuk semua ${members.length} anggota (sisa ${remaining} dari ${total} poin).`
+      };
+    }
+    if (sum !== total) {
+      return {
+        complete: true,
+        sum,
+        total,
+        remaining,
+        isEqualSplit: false,
+        ok: false,
+        message:
+          remaining > 0
+            ? `Jumlah poin masih kurang ${remaining} (saat ini ${sum}/${total}).`
+            : `Jumlah poin melebihi batas sebanyak ${Math.abs(remaining)} (saat ini ${sum}/${total}).`
+      };
+    }
+    if (!allowEqualSplit && isEqualSplit) {
+      return {
+        complete: true,
+        sum,
+        total,
+        remaining: 0,
+        isEqualSplit: true,
+        ok: false,
+        message: `Tidak boleh sama rata (${vals[0]} untuk semua anggota). Berikan perbedaan minimal 1 poin.`
+      };
+    }
+    return {
+      complete: true,
+      sum,
+      total,
+      remaining: 0,
+      isEqualSplit,
+      ok: true,
+      message: ""
+    };
+  }
+
+  function isCsaAllComplete(cls) {
+    const activeCls = cls || getSelectedClass();
+    if (!isCsaEnabled(activeCls)) return true;
+    return getClassItems(activeCls).every((item) => evaluateCsaItem(item.id, activeCls).ok);
+  }
+
   function decodeMfdpmCategory(catY) {
     if (catY === 3) {
       return { poin_kiri: 3, poin_kanan: 0, kategori_y: 3, proses1_x: 1, proses2_z: 1 };
@@ -622,6 +741,13 @@
           totalInPhase: state.mfdpmPairs.length,
           label: `Perbandingan Berpasangan ${idx + 1} dari ${state.mfdpmPairs.length}`
         });
+      });
+    }
+    if (isCsaEnabled(cls) && getCsaMembers().length >= 2) {
+      list.push({
+        type: "csa",
+        phase: "csa",
+        label: "Distribusi Poin Kelompok"
       });
     }
     list.push({ type: "review", phase: "review", label: "Tinjau & Kirim" });
@@ -801,9 +927,13 @@
     progressFill.style.width = `${pct}%`;
     progressBarRole.setAttribute("aria-valuenow", String(pct));
 
-    const phaseOrder = ["identity", "intro", "vignette", "peer", "self", "mfdpm", "review"];
+    const phaseOrder = ["identity", "intro", "vignette", "peer", "self", "mfdpm", "csa", "review"];
     const activePhaseIdx = phaseOrder.indexOf(step ? step.phase : "identity");
+    const csaOn = isCsaEnabled(cls);
     phasePills.querySelectorAll("li").forEach((li) => {
+      if (li.dataset.phase === "csa") {
+        li.classList.toggle("hidden", !csaOn);
+      }
       const pIdx = phaseOrder.indexOf(li.dataset.phase);
       li.classList.remove("active", "done");
       if (pIdx === activePhaseIdx) li.classList.add("active");
@@ -847,6 +977,8 @@
       renderSelfStep(step);
     } else if (step.type === "mfdpm") {
       renderMfdpmStep(step);
+    } else if (step.type === "csa") {
+      renderCsaStep();
     } else if (step.type === "review") {
       renderReviewStep();
     }
@@ -991,9 +1123,11 @@
         } else {
           ensureMfdpmPairs(cls);
           const mfdpmCount = isMfdpmEnabled(cls) ? state.mfdpmPairs.length : 0;
+          const csaOn = isCsaEnabled(cls) && getCsaMembers().length >= 2;
+          const csaTotalPts = getCsaTotalPoints(cls);
           const vignettes = getClassVignettes(cls);
           const vignetteNames = vignettes.map((v) => escapeHtml(v.name)).join(", ");
-          const totalTargets = vignettes.length + peers.length + 1 + mfdpmCount;
+          const totalTargets = vignettes.length + peers.length + 1 + mfdpmCount + (csaOn ? 1 : 0);
           bodyHtml += `
             <div class="alert alert-success">
               Identitas dan kode akses terverifikasi untuk <strong>${escapeHtml(cls.fullLabel || cls.label)}</strong>.
@@ -1015,6 +1149,11 @@
                 ${
                   mfdpmCount > 0
                     ? `<li><strong>Perbandingan Berpasangan:</strong> ${mfdpmCount} pasangan anggota (pembagian 3 poin)</li>`
+                    : ""
+                }
+                ${
+                  csaOn
+                    ? `<li><strong>Distribusi Poin Kelompok:</strong> membagikan ${csaTotalPts} poin di setiap tahap proyek</li>`
                     : ""
                 }
               </ul>
@@ -1397,7 +1536,9 @@
     const scaleText = getGroupScaleText();
     const peers = getPeerNames();
     const mfdpmCount = isMfdpmEnabled(cls) ? state.mfdpmPairs.length : 0;
-    const totalTargets = vignettes.length + peers.length + 1 + mfdpmCount;
+    const csaOn = isCsaEnabled(cls) && getCsaMembers().length >= 2;
+    const csaTotalPts = getCsaTotalPoints(cls);
+    const totalTargets = vignettes.length + peers.length + 1 + mfdpmCount + (csaOn ? 1 : 0);
 
     const itemsSummaryHtml = items
       .map(
@@ -1452,6 +1593,11 @@
             ${
               mfdpmCount > 0
                 ? `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri) untuk melihat kontribusi relatif antar-anggota pada tiap tahap proyek.</li>`
+                : ""
+            }
+            ${
+              csaOn
+                ? `<li><strong>Distribusi Poin Kelompok (${csaTotalPts} Poin per Tahap)</strong> — membagikan tepat <strong>${csaTotalPts} poin</strong> kepada seluruh anggota kelompok (termasuk diri sendiri) pada setiap tahap <code>${escapeHtml(itemRange)}</code> tanpa pembagian sama rata.</li>`
                 : ""
             }
             <li><strong>Meninjau &amp; Mengirimkan Penilaian</strong> setelah memastikan seluruh bagian lengkap.</li>
@@ -2375,6 +2521,7 @@
       .join("");
 
     const isLastMfdpm = step.indexInPhase === step.totalInPhase;
+    const csaOn = isCsaEnabled(cls) && getCsaMembers().length >= 2;
 
     const html = `
       <div class="mfdpm-sticky-vs">
@@ -2404,7 +2551,11 @@
       <div class="actions-bar">
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
         <button type="button" id="btn-next" class="btn btn-primary">${
-          isLastMfdpm ? "Tinjau &amp; Kirim &rarr;" : "Lanjut ke Pasangan Berikutnya &rarr;"
+          isLastMfdpm
+            ? csaOn
+              ? "Lanjut ke Distribusi Poin &rarr;"
+              : "Tinjau &amp; Kirim &rarr;"
+            : "Lanjut ke Pasangan Berikutnya &rarr;"
         }</button>
       </div>
     `;
@@ -2493,7 +2644,217 @@
     });
   }
 
-  // --- STEP 6: REVIEW & SUBMIT ---
+  // --- STEP 7: CONSTANT-SUM ALLOCATION (CSA 10 * Mg PER ITEM) ---
+  function renderCsaStep() {
+    const cls = getSelectedClass();
+    const items = getClassItems(cls);
+    const members = getCsaMembers();
+    const totalPts = getCsaTotalPoints(cls);
+    const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
+
+    const statusBadgeInfo = (ev) => {
+      if (ev.ok) {
+        return { cls: "csa-ok", text: `Pas: ${ev.sum}/${ev.total}` };
+      }
+      if (!ev.complete) {
+        return {
+          cls: ev.remaining < 0 ? "csa-err" : "csa-warn",
+          text: `Sisa: ${ev.remaining} / ${ev.total}`
+        };
+      }
+      if (ev.isEqualSplit) {
+        return { cls: "csa-err", text: "Tidak boleh sama rata" };
+      }
+      return {
+        cls: "csa-err",
+        text: ev.remaining > 0 ? `Kurang ${ev.remaining} (${ev.sum}/${ev.total})` : `Lebih ${Math.abs(ev.remaining)} (${ev.sum}/${ev.total})`
+      };
+    };
+
+    const cardsHtml = items
+      .map((item) => {
+        const ev = evaluateCsaItem(item.id, cls);
+        const badge = statusBadgeInfo(ev);
+
+        const rowsHtml = members
+          .map((m) => {
+            const val = getCsaValue(item.id, m);
+            const isSelf = m === state.raterName;
+            return `
+              <div class="csa-member-row">
+                <div class="csa-member-name">
+                  <span>${escapeHtml(m)}</span>
+                  ${isSelf ? '<span class="self-badge">Anda</span>' : ""}
+                </div>
+                <div class="csa-stepper">
+                  <button
+                    type="button"
+                    class="csa-step-btn"
+                    data-csa-step="-1"
+                    data-csa-item="${escapeHtml(item.id)}"
+                    data-csa-member="${escapeHtml(m)}"
+                    aria-label="Kurangi poin ${escapeHtml(m)} pada ${escapeHtml(item.id)}"
+                  >&minus;</button>
+                  <input
+                    type="number"
+                    min="0"
+                    max="${totalPts}"
+                    step="1"
+                    inputmode="numeric"
+                    class="csa-input"
+                    data-csa-input="1"
+                    data-csa-item="${escapeHtml(item.id)}"
+                    data-csa-member="${escapeHtml(m)}"
+                    value="${val !== null ? val : ""}"
+                    placeholder="0"
+                    aria-label="Poin ${escapeHtml(m)} pada ${escapeHtml(item.id)}"
+                  />
+                  <button
+                    type="button"
+                    class="csa-step-btn"
+                    data-csa-step="1"
+                    data-csa-item="${escapeHtml(item.id)}"
+                    data-csa-member="${escapeHtml(m)}"
+                    aria-label="Tambah poin ${escapeHtml(m)} pada ${escapeHtml(item.id)}"
+                  >+</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <article class="csa-card" id="csa-card-${escapeHtml(item.id)}">
+            <div class="csa-header-row">
+              <div class="item-header">
+                <span class="item-code">${escapeHtml(item.id)}</span>
+                <h3 class="item-title">${item.title}</h3>
+              </div>
+              <span class="csa-status-pill ${badge.cls}" id="csa-status-${escapeHtml(item.id)}">${escapeHtml(badge.text)}</span>
+            </div>
+            <div class="csa-member-list">
+              ${rowsHtml}
+            </div>
+            <div class="item-error-msg hidden" id="csa-err-${escapeHtml(item.id)}"></div>
+          </article>
+        `;
+      })
+      .join("");
+
+    const html = `
+      <div class="target-banner">
+        <div class="target-kicker">Distribusi Poin Kelompok (${totalPts} Poin per Tahap)</div>
+        <h2>Pembagian Poin Kontribusi (${members.length} Anggota)</h2>
+        <p class="target-sub">${escapeHtml(state.groupId)} &bull; Rata-rata acuan: ${perMember} poin/anggota</p>
+      </div>
+
+      <div class="alert alert-info" style="margin-bottom: 1rem;">
+        Bagikan tepat <strong>${totalPts} poin</strong> kepada seluruh anggota kelompok (termasuk <strong>Anda sendiri</strong>) pada setiap tahap proyek di bawah ini.
+        Angka <strong>0</strong> diperbolehkan jika anggota tidak berkontribusi di tahap tersebut, namun <strong>tidak boleh membagi sama rata persis</strong> (misalnya semua anggota diberi ${perMember}).
+      </div>
+
+      ${cardsHtml}
+
+      <div id="step-alert" class="alert alert-danger hidden"></div>
+
+      <div class="actions-bar">
+        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
+        <button type="button" id="btn-next" class="btn btn-primary">Tinjau &amp; Kirim &rarr;</button>
+      </div>
+    `;
+
+    appRoot.innerHTML = html;
+
+    const refreshCsaCardStatus = (itemId) => {
+      const ev = evaluateCsaItem(itemId, cls);
+      const badge = statusBadgeInfo(ev);
+      const pill = document.getElementById(`csa-status-${itemId}`);
+      if (pill) {
+        pill.className = `csa-status-pill ${badge.cls}`;
+        pill.textContent = badge.text;
+      }
+      const card = document.getElementById(`csa-card-${itemId}`);
+      const err = document.getElementById(`csa-err-${itemId}`);
+      if (ev.ok && card && err) {
+        card.classList.remove("item-invalid");
+        err.classList.add("hidden");
+      }
+    };
+
+    appRoot.querySelectorAll("[data-csa-input]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const itemId = inp.dataset.csaItem;
+        const memberName = inp.dataset.csaMember;
+        const raw = inp.value.trim();
+        if (raw === "") {
+          setCsaValue(itemId, memberName, null);
+        } else {
+          let n = parseInt(raw, 10);
+          if (isNaN(n) || n < 0) n = 0;
+          if (n > totalPts) n = totalPts;
+          if (String(n) !== raw) inp.value = String(n);
+          setCsaValue(itemId, memberName, n);
+        }
+        refreshCsaCardStatus(itemId);
+      });
+    });
+
+    appRoot.querySelectorAll("[data-csa-step]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.csaStep);
+        const itemId = btn.dataset.csaItem;
+        const memberName = btn.dataset.csaMember;
+        const cur = getCsaValue(itemId, memberName);
+        let next = cur === null ? (delta > 0 ? 1 : 0) : cur + delta;
+        next = Math.max(0, Math.min(totalPts, next));
+        setCsaValue(itemId, memberName, next);
+
+        const inp = appRoot.querySelector(
+          `input[data-csa-item="${CSS.escape(itemId)}"][data-csa-member="${CSS.escape(memberName)}"]`
+        );
+        if (inp) inp.value = String(next);
+        refreshCsaCardStatus(itemId);
+      });
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      currentStepIndex -= 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      let firstMissingEl = null;
+      items.forEach((item) => {
+        const ev = evaluateCsaItem(item.id, cls);
+        const card = document.getElementById(`csa-card-${item.id}`);
+        const err = document.getElementById(`csa-err-${item.id}`);
+        if (card) card.classList.toggle("item-invalid", !ev.ok);
+        if (err) {
+          err.textContent = ev.message;
+          err.classList.toggle("hidden", ev.ok);
+        }
+        if (!ev.ok && !firstMissingEl) firstMissingEl = card;
+      });
+
+      const alertEl = document.getElementById("step-alert");
+      if (firstMissingEl) {
+        alertEl.textContent =
+          `Mohon pastikan setiap tahap proyek berjumlah tepat ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`;
+        alertEl.classList.remove("hidden");
+        firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
+      currentStepIndex += 1;
+      saveDraft();
+      render();
+      scrollToTop();
+    });
+  }
+
+  // --- STEP 8: REVIEW & SUBMIT ---
   function renderReviewStep() {
     const cls = getSelectedClass();
     const liveAuth = isLiveAuthMode(cls);
@@ -2535,6 +2896,15 @@
           idx,
           jenis: "Perbandingan",
           nama: `${s.pair.left} vs. ${s.pair.right}`,
+          ok
+        });
+      } else if (s.type === "csa") {
+        const ok = isCsaAllComplete(cls);
+        if (!ok) allComplete = false;
+        rows.push({
+          idx,
+          jenis: "Distribusi Poin",
+          nama: `Pembagian ${getCsaTotalPoints(cls)} Poin (${getItemRangeText(cls)})`,
           ok
         });
       }
@@ -2867,6 +3237,30 @@
       });
     }
 
+    // 5. CSA (Constant-Sum Allocation 10*Mg per item)
+    const csaRows = [];
+    if (isCsaEnabled(cls)) {
+      const members = getCsaMembers();
+      const totalPts = getCsaTotalPoints(cls);
+      const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
+      items.forEach((item) => {
+        members.forEach((m) => {
+          const v = getCsaValue(item.id, m);
+          if (v === null) return;
+          csaRows.push({
+            kelompok: state.groupId,
+            penilai: state.raterName,
+            butir: item.id,
+            yang_dinilai: m,
+            is_self: m === state.raterName ? "Ya" : "Tidak",
+            poin: v,
+            total_poin_kel: totalPts,
+            rasio_iwf: Number((v / perMember).toFixed(3))
+          });
+        });
+      });
+    }
+
     const ac1Resp = getAcChoice("ac1");
     const ac2Resp = getAcChoice("ac2");
     const attentionChecks = {
@@ -2893,6 +3287,7 @@
       rows: rows,
       diagnostics: diagnostics,
       mfdpm: mfdpmRows,
+      csa: csaRows,
       attentionChecks: attentionChecks,
       komentarMasukan: (state.courseFeedback || "").trim()
     };
@@ -3050,6 +3445,10 @@
           <strong>Jumlah Data Tercatat:</strong> ${p.rows.length} bagian (3 Profil Kasus + ${p.diagnostics.length} Rekan + 1 Diri Sendiri)${
             Array.isArray(p.mfdpm) && p.mfdpm.length > 0
               ? ` + ${p.mfdpm.length} perbandingan berpasangan`
+              : ""
+          }${
+            Array.isArray(p.csa) && p.csa.length > 0
+              ? ` + ${p.csa.length} entri distribusi poin`
               : ""
           }<br />
           <strong>Waktu Mulai:</strong> ${escapeHtml(rec.startedAt)}<br />
