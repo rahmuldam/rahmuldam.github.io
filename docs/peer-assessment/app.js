@@ -2394,7 +2394,7 @@
 
       <div class="alert alert-info" style="margin-bottom: 1rem;">
         Bagikan tepat <strong>3 poin</strong> antara kedua anggota untuk setiap tahap proyek di bawah ini (tidak ada nilai seri).
-        Jika kontribusi keduanya terasa sangat berdekatan, pilih pembagian tipis <strong>2–1</strong> pada anggota yang sedikit lebih besar kontribusinya di tahap tersebut.
+        Jika kontribusi keduanya terasa sangat berdekatan, pilih pembagian tipis <strong>2–1</strong> atau <strong>1–2</strong> pada anggota yang sedikit lebih besar kontribusinya di tahap tersebut.
       </div>
 
       ${cardsHtml}
