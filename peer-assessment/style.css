@@ -596,6 +596,12 @@ textarea {
   box-shadow: var(--shadow);
 }
 
+.vignette-sticky.vignette-ref-static {
+  position: static;
+  top: auto;
+  z-index: auto;
+}
+
 .vignette-sticky-header {
   display: flex;
   align-items: center;

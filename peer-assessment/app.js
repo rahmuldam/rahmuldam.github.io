@@ -2503,7 +2503,7 @@
       .join("");
 
     return `
-      <div class="vignette-sticky" id="vignette-ref-sticky" style="margin-bottom: 1rem;">
+      <div class="vignette-sticky vignette-ref-static" id="vignette-ref-sticky" style="margin-bottom: 1rem;">
         <div class="vignette-sticky-header">
           <div>
             <span class="vignette-badge">Rujukan Cepat Profil Kasus</span>
