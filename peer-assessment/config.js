@@ -13,7 +13,7 @@
  */
 
 window.PEER_ASSESSMENT_CONFIG = {
-  siteTitle: "Peer Assessment Proyek Kelompok",
+  siteTitle: "Peer Assessment",
   siteSubtitle: "Penilaian Kontribusi Anggota Kelompok",
 
   // Tempel Google OAuth 2.0 Client ID (akhiran .apps.googleusercontent.com)
