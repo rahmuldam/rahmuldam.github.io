@@ -106,8 +106,18 @@
   let gisWaitTimer = null;
   let lastRenderedKey = "";
   let vigRefCollapsed = true;
+  let vigRefActiveTab = "";
   let activeTimerBucket = null;
   let activeTimerStartedAt = 0;
+
+  const CSA_PALETTE = [
+    "#3b82f6",
+    "#10b981",
+    "#f59e0b",
+    "#8b5cf6",
+    "#ec4899",
+    "#06b6d4"
+  ];
 
   function createEmptyPhaseDurations() {
     return {
@@ -135,7 +145,7 @@
       startedAt: "",
       blockOrder: "",
       commitmentChecked: false,
-      researchConsent: false,
+      researchConsent: "",
       courseFeedback: "",
       // ratings[targetId] = { B1: 0..3, ..., B8: 0..3 }
       ratings: {},
@@ -1124,6 +1134,8 @@
       const course = CFG.CLASSES.find((c) => c.id === parsed.state.classId && c.active);
       if (!course) return false;
       state = Object.assign(createEmptyState(), parsed.state);
+      if (state.researchConsent === true) state.researchConsent = "Ya";
+      else if (state.researchConsent === false) state.researchConsent = "";
       const cls = getSelectedClass();
       if (!cls || !cls.active) {
         state = createEmptyState();
@@ -1294,8 +1306,15 @@
     const activePhaseIdx = pillDefs.findIndex((p) => p.phase === (step ? step.phase : "identity"));
     phasePills.innerHTML = pillDefs
       .map((p, idx) => {
-        const clsName = idx === activePhaseIdx ? "active" : idx < activePhaseIdx ? "done" : "";
-        return `<li data-phase="${p.phase}" class="${clsName}">${idx + 1}. ${escapeHtml(p.label)}</li>`;
+        let clsName = "stepper-node";
+        let dotContent = String(idx + 1);
+        if (idx === activePhaseIdx) {
+          clsName += " active";
+        } else if (idx < activePhaseIdx) {
+          clsName += " done";
+          dotContent = "&#10003;";
+        }
+        return `<li data-phase="${p.phase}" class="${clsName}"><span class="step-dot">${dotContent}</span><span class="step-label">${escapeHtml(p.label)}</span></li>`;
       })
       .join("");
   }
@@ -1384,7 +1403,7 @@
       : "";
 
     let bodyHtml = `
-      <section class="card">
+      <section class="card hero-card">
         ${cls && cls.active ? `<div class="course-badge">${escapeHtml(getCourseBadgeText(cls))}</div>` : ""}
         <h2>1. Pilih Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
@@ -1956,61 +1975,110 @@
         </div>
 
         <div class="intro-block">
-          <h3 class="intro-heading">${svgIcon("info")}<span>Tujuan <em>Peer Assessment</em> dalam Mata Kuliah Ini</span></h3>
+          <h3 class="intro-heading">${svgIcon("info")}<span>Tujuan &amp; Peta Alur Pengisian (${totalParts} Bagian)</span></h3>
           <p>
-            <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang ${escapeHtml(projectLabel)} selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
+            <em>Peer assessment</em> ini memotret kontribusi substantif setiap anggota kelompok sepanjang ${escapeHtml(projectLabel)} selama satu semester—membantu dosen memahami pembagian kerja di dalam tim secara adil dan objektif.
           </p>
-        </div>
 
-        <div class="intro-block">
-          <h3 class="intro-heading">${svgIcon("list")}<span>${items.length} Butir Kontribusi yang Akan Dinilai</span></h3>
-          <p>
-            Anda akan menilai kontribusi pada <strong>${items.length} tahap utama proyek (<code>${escapeHtml(itemRange)}</code>)</strong> berikut:
-          </p>
-          <div class="intro-items-grid">
-            ${itemsSummaryHtml}
+          <div class="stage-map" aria-label="Peta 2 tahap pengisian">
+            <div class="stage-map-card">
+              <div class="stage-map-kicker">Tahap 1 · Pembiasaan &amp; Standar</div>
+              <div class="stage-map-title">${vignettes.length} Profil Kasus Fiktif</div>
+              <p class="stage-map-desc">Menilai ${vignetteNames} (tanpa diri sendiri) menggunakan rubrik, distribusi poin, &amp; perbandingan berpasangan.</p>
+            </div>
+            <div class="stage-map-arrow" aria-hidden="true">&rarr;</div>
+            <div class="stage-map-card">
+              <div class="stage-map-kicker">Tahap 2 · Penilaian Utama</div>
+              <div class="stage-map-title">Anggota Kelompok Anda</div>
+              <p class="stage-map-desc">Menilai ${peers.length} rekan sekelompok &amp; diri sendiri (${escapeHtml(state.raterName)}) dalam urutan blok yang telah disiapkan.</p>
+            </div>
           </div>
-          <p>
-            Setiap butir menggunakan skala perilaku <strong><code>0</code> hingga <code>3</code></strong> (<em>Tidak berkontribusi</em>, <em>Kontribusi terbatas</em>, <em>Kontribusi sesuai porsi</em>, hingga <em>Kontribusi melampaui porsi</em>). Deskripsi pada tiap pilihan adalah <strong>contoh perilaku</strong> untuk membantu Anda menentukan kategori skor yang paling sesuai.
-          </p>
-          <p>
-            Selain itu, pada penilaian rekan sekelompok tersedia <strong>kolom catatan opsional</strong> di setiap butir jika ada hal khusus yang ingin disampaikan, serta <strong>penilaian secara umum (rentang <code>0–5</code> bintang untuk 4 aspek)</strong> di akhir setiap profil/orang yang dinilai.
-          </p>
+
+          <div class="intro-two-col">
+            <div class="intro-mini-card">
+              <div class="intro-heading">${svgIcon("list")}<strong>Format &amp; Skala Penilaian</strong></div>
+              <p>Skor rubrik <code>0–3</code> (contoh perilaku), 4 aspek bintang <code>0–5</code>, distribusi ${csaTotalPts} poin, dan perbandingan 3 poin.</p>
+              <div class="format-chips">
+                <span class="format-chip">${items.length} Butir (${escapeHtml(itemRange)})</span>
+                <span class="format-chip">4 Aspek Bintang</span>
+                ${csaOn ? `<span class="format-chip">${csaTotalPts} Poin CSA</span>` : ""}
+                ${mfdpmCount > 0 ? `<span class="format-chip">3 Poin MF-DPM</span>` : ""}
+              </div>
+            </div>
+            <div class="intro-mini-card">
+              <div class="intro-heading">${svgIcon("shield")}<strong>Kerahasiaan &amp; Kejujuran</strong></div>
+              <p>Seluruh skor dan catatan bersifat <strong>rahasia</strong> (hanya diakses dosen pengampu) dan tidak dibagikan ke rekan sekelompok. Mohon isi secara jujur dan asertif.</p>
+            </div>
+          </div>
         </div>
 
-        <div class="intro-block">
-          <h3 class="intro-heading">${svgIcon("route")}<span>Alur Pengisian dalam 2 Tahap Besar (${totalParts} Bagian)</span></h3>
-          <p style="margin-bottom: 0.45rem;"><strong>Tahap 1 — Penilaian ${vignettes.length} Profil Kasus Fiktif (Sekaligus Pembiasaan Cara Pengisian):</strong></p>
-          <ol class="intro-list" style="margin-bottom: 0.75rem;">
-            <li><strong>Rubrik &amp; Bintang Profil Kasus</strong> — menilai ${vignettes.length} tokoh fiktif (${vignetteNames}) dengan rubrik <code>${escapeHtml(itemRange)}</code> dan 4 aspek bintang (<code>0–5</code>).</li>
-            ${
-              vigCsaOn
-                ? `<li><strong>Distribusi Poin Profil Kasus (${vigCsaTotalPts} Poin per Klaster)</strong> — membagikan total <strong>${vigCsaTotalPts} poin</strong> di antara ${vignetteNames} pada ${vigClusters.length} klaster proyek (tanpa sama rata).</li>`
-                : ""
-            }
-            ${
-              vigMfdpmCount > 0
-                ? `<li><strong>Perbandingan Berpasangan Profil Kasus (${vigMfdpmCount} Pasangan)</strong> — membagi 3 poin tanpa seri antarpasangan tokoh kasus pada ${vigClusters.length} klaster.</li>`
-                : ""
-            }
-          </ol>
-          <p style="margin-bottom: 0.45rem;"><strong>Tahap 2 — Penilaian Anggota Kelompok Anda (Termasuk Diri Sendiri):</strong></p>
-          <ol class="intro-list">
-            ${groupBlockBullets}
-            <li><strong>Meninjau &amp; Mengirimkan Penilaian</strong> setelah memastikan seluruh bagian lengkap.</li>
-          </ol>
-        </div>
+        <details class="intro-accordion" open>
+          <summary>
+            <span class="intro-heading">${svgIcon("list")}<span>Daftar ${items.length} Butir Tahap Proyek (<code>${escapeHtml(itemRange)}</code>) &amp; Penjelasan Skala</span></span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="intro-accordion-body">
+            <div class="intro-items-grid" style="margin-top: 0;">
+              ${itemsSummaryHtml}
+            </div>
+            <p>
+              Setiap butir menggunakan skala perilaku <strong><code>0</code> hingga <code>3</code></strong> (<em>Tidak berkontribusi</em>, <em>Kontribusi terbatas</em>, <em>Kontribusi sesuai porsi</em>, hingga <em>Kontribusi melampaui porsi</em>). Deskripsi pada tiap pilihan adalah <strong>contoh perilaku</strong> untuk membantu Anda menentukan kategori skor yang paling sesuai.
+            </p>
+            <p style="margin-bottom: 0;">
+              Pada penilaian rekan sekelompok tersedia <strong>kolom catatan opsional</strong> di setiap butir, serta <strong>penilaian secara umum (<code>0–5</code> bintang untuk 4 aspek)</strong> di akhir setiap profil yang dinilai.
+            </p>
+          </div>
+        </details>
 
-        <div class="intro-block">
-          <h3 class="intro-heading">${svgIcon("users")}<span>Mengapa Ada ${vignettes.length} Kasus Tokoh Fiktif di Awal?</span></h3>
-          <p>
-            Sebelum menilai kelompok Anda sendiri, seluruh mahasiswa di kelas akan menilai <strong>${vignettes.length} tokoh fiktif yang sama (${vignetteNames})</strong> dengan seluruh format penilaian (rubrik, distribusi poin, dan perbandingan berpasangan)—<strong>tanpa menilai diri sendiri</strong>. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong> sekaligus agar Anda terbiasa dengan cara pengisian sebelum menilai rekan sekelompok Anda di mata kuliah ini. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka.
+        <details class="intro-accordion">
+          <summary>
+            <span class="intro-heading">${svgIcon("users")}<span>Rincian Alur &amp; Mengapa Ada ${vignettes.length} Profil Kasus Fiktif di Awal?</span></span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="intro-accordion-body">
+            <p style="margin-top: 0;">
+              Sebelum menilai kelompok Anda sendiri, seluruh mahasiswa di kelas akan menilai <strong>${vignettes.length} tokoh fiktif yang sama (${vignetteNames})</strong> dengan seluruh format penilaian—<strong>tanpa menilai diri sendiri</strong>. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong> sekaligus agar Anda terbiasa dengan cara pengisian sebelum menilai rekan sekelompok Anda di mata kuliah ini. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka.
+            </p>
+            <p style="margin-bottom: 0.4rem;"><strong>Tahap 1 — Profil Kasus Fiktif:</strong></p>
+            <ol class="intro-list" style="margin-bottom: 0.7rem;">
+              <li><strong>Rubrik &amp; Bintang Profil Kasus</strong> — menilai ${vignetteNames} pada <code>${escapeHtml(itemRange)}</code> + 4 aspek bintang.</li>
+              ${
+                vigCsaOn
+                  ? `<li><strong>Distribusi Poin Profil Kasus (${vigCsaTotalPts} Poin/Klaster)</strong> — membagikan total ${vigCsaTotalPts} poin di antara ${vignetteNames} pada ${vigClusters.length} klaster proyek (tanpa sama rata).</li>`
+                  : ""
+              }
+              ${
+                vigMfdpmCount > 0
+                  ? `<li><strong>Perbandingan Berpasangan Profil Kasus (${vigMfdpmCount} Pasangan)</strong> — membagi 3 poin tanpa seri antarpasangan tokoh kasus pada ${vigClusters.length} klaster.</li>`
+                  : ""
+              }
+            </ol>
+            <p style="margin-bottom: 0.4rem;"><strong>Tahap 2 — Penilaian Anggota Kelompok Anda (Termasuk Diri Sendiri):</strong></p>
+            <ol class="intro-list" style="margin-bottom: 0;">
+              ${groupBlockBullets}
+              <li><strong>Meninjau &amp; Mengirimkan Penilaian</strong> setelah memastikan seluruh bagian lengkap.</li>
+            </ol>
+          </div>
+        </details>
+
+        <div class="consent-card" id="card-research-consent">
+          <div class="intro-heading" style="margin-bottom: 0.35rem;">${svgIcon("shield")}<strong>Persetujuan Etik Riset (Opsional &amp; Sukarela)</strong></div>
+          <p style="margin: 0; font-size: 0.87rem; color: var(--text);">
+            Data respons Anda yang telah <strong>dianonimkan</strong> berpotensi digunakan untuk kepentingan penelitian psikometrika dan pengembangan instrumen penilaian sejawat. Pilihan Anda bersifat <strong>sukarela</strong> dan <strong>tidak memengaruhi nilai mata kuliah</strong>. Apakah Anda mengizinkan data teranonim Anda digunakan untuk penelitian tersebut?
           </p>
-        </div>
-
-        <div class="alert alert-info" style="margin-top: 0.9rem; margin-bottom: 0;">
-          <div class="intro-heading" style="margin-bottom: 0.35rem;">${svgIcon("shield")}<strong>Kerahasiaan &amp; Kejujuran Penilaian:</strong></div>
-          Seluruh jawaban, skor, dan catatan yang Anda berikan bersifat <strong>rahasia</strong>, hanya dapat diakses oleh dosen pengampu, dan tidak akan dibagikan secara individual kepada rekan sekelompok Anda. Oleh karena itu, mohon berikan penilaian secara <strong>sungguh-sungguh, jujur, dan asertif</strong> sesuai pengamatan nyata Anda selama proyek berlangsung.
+          <div class="consent-choice-grid" role="radiogroup" aria-label="Persetujuan Etik Riset">
+            <label class="consent-choice-card ${state.researchConsent === "Ya" ? "selected" : ""}">
+              <input type="radio" name="intro_research_consent" value="Ya" ${state.researchConsent === "Ya" ? "checked" : ""} />
+              <span><strong>Ya, saya menyetujui</strong> data teranonim saya digunakan untuk riset psikometrika.</span>
+            </label>
+            <label class="consent-choice-card ${state.researchConsent === "Tidak" ? "selected" : ""}">
+              <input type="radio" name="intro_research_consent" value="Tidak" ${state.researchConsent === "Tidak" ? "checked" : ""} />
+              <span><strong>Tidak</strong>, gunakan jawaban saya hanya untuk evaluasi mata kuliah ini.</span>
+            </label>
+          </div>
+          <div class="item-error-msg hidden" id="err-research-consent">
+            Mohon pilih salah satu opsi persetujuan etik di atas untuk melanjutkan (keduanya tetap dapat melanjutkan pengisian).
+          </div>
         </div>
 
         <div class="actions-bar">
@@ -2024,11 +2092,33 @@
 
     appRoot.innerHTML = html;
 
+    appRoot.querySelectorAll('input[name="intro_research_consent"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        state.researchConsent = e.target.value;
+        saveDraft();
+        const card = document.getElementById("card-research-consent");
+        const err = document.getElementById("err-research-consent");
+        if (card) card.classList.remove("item-invalid");
+        if (err) err.classList.add("hidden");
+        appRoot.querySelectorAll(".consent-choice-card").forEach((lbl) => {
+          lbl.classList.toggle("selected", lbl.contains(e.target));
+        });
+      });
+    });
+
     document.getElementById("btn-prev").addEventListener("click", () => {
       goToStep(0);
     });
 
     document.getElementById("btn-start-assessment").addEventListener("click", () => {
+      if (state.researchConsent !== "Ya" && state.researchConsent !== "Tidak") {
+        const card = document.getElementById("card-research-consent");
+        const err = document.getElementById("err-research-consent");
+        if (card) card.classList.add("item-invalid");
+        if (err) err.classList.remove("hidden");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
       if (!state.startedAt) {
         state.startedAt = new Date().toISOString();
       }
@@ -2260,7 +2350,51 @@
     `;
   }
 
-  function bindRubricAndOverallInteractions(targetId) {
+  function countPageCompletion(targetId, options) {
+    const cls = getSelectedClass();
+    const items = getClassItems(cls);
+    const aspects = CFG.GENERAL_ASPECTS || [];
+    const includeAc1 = Boolean(options && options.includeAc1);
+    const includeTesis = Boolean(options && options.includeTesis);
+
+    let done = 0;
+    let total = items.length + aspects.length;
+    items.forEach((item) => {
+      if (getRating(targetId, item.id) !== null) done += 1;
+    });
+    aspects.forEach((asp) => {
+      if (getAspectScore(targetId, asp.id) !== null) done += 1;
+    });
+    if (includeAc1) {
+      total += 1;
+      if (getAcChoice("ac1") !== null) done += 1;
+    }
+    if (includeTesis) {
+      total += 1;
+      const diag = getDiagnostic(targetId);
+      if (diag.alat_ukur_tesis === "Ya" || diag.alat_ukur_tesis === "Tidak") done += 1;
+    }
+    return { done, total };
+  }
+
+  function renderPageProgressPillHtml(targetId, options) {
+    const { done, total } = countPageCompletion(targetId, options);
+    const complete = done === total;
+    return `<div class="page-progress-pill ${complete ? "complete" : ""}" id="page-progress-pill" aria-live="polite">${
+      complete ? `Lengkap ${done} / ${total} &#10003;` : `Terisi ${done} / ${total}`
+    }</div>`;
+  }
+
+  function updatePageProgressPill(targetId, options) {
+    const pill = document.getElementById("page-progress-pill");
+    if (!pill) return;
+    const { done, total } = countPageCompletion(targetId, options);
+    const complete = done === total;
+    pill.classList.toggle("complete", complete);
+    pill.innerHTML = complete ? `Lengkap ${done} / ${total} &#10003;` : `Terisi ${done} / ${total}`;
+  }
+
+  function bindRubricAndOverallInteractions(targetId, options) {
     appRoot.querySelectorAll('input[type="radio"][data-item]').forEach((radio) => {
       radio.addEventListener("change", (e) => {
         const itemId = e.target.dataset.item;
@@ -2276,6 +2410,7 @@
             lbl.classList.toggle("selected", lbl.contains(e.target));
           });
         }
+        updatePageProgressPill(targetId, options);
       });
     });
 
@@ -2292,6 +2427,7 @@
             lbl.classList.toggle("selected", lbl.contains(e.target));
           });
         }
+        updatePageProgressPill(targetId, options);
       });
     });
 
@@ -2325,6 +2461,7 @@
             lbl.classList.add("has-value");
           }
         }
+        updatePageProgressPill(targetId, options);
       });
     });
 
@@ -2394,8 +2531,15 @@
     const itemRange = getItemRangeText(cls);
     const vignetteContext = getClassVignetteContext(cls);
     const v = step.vignette;
-    const paragraphsHtml = (v.paragraphs || [v.story])
-      .map((p) => `<p>${p}</p>`)
+    const rawParas = v.paragraphs || [v.story];
+    const phaseTags = ["Tahap Awal", "Pelaksanaan & Analisis", "Presentasi & Akhir"];
+    const paragraphsHtml = rawParas
+      .map((p, idx) => {
+        const tag = rawParas.length === 3 && phaseTags[idx]
+          ? `<div><span class="vig-phase-tag">${phaseTags[idx]}</span></div>`
+          : "";
+        return `${tag}<p>${p}</p>`;
+      })
       .join("");
 
     const html = `
@@ -2437,10 +2581,11 @@
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
         <button type="button" id="btn-next" class="btn btn-primary">Lanjut &rarr;</button>
       </div>
+      ${renderPageProgressPillHtml(v.id, {})}
     `;
 
     appRoot.innerHTML = html;
-    bindRubricAndOverallInteractions(v.id);
+    bindRubricAndOverallInteractions(v.id, {});
 
     const btnToggle = document.getElementById("btn-toggle-story");
     const storyBody = document.getElementById("vignette-story-body");
@@ -2488,14 +2633,39 @@
   }
 
   // --- COLLAPSIBLE VIGNETTE SUMMARY FOR VIGNETTE CSA & MF-DPM ---
-  function renderVignetteRefCardHtml(cls) {
+  function renderVignetteRefCardHtml(cls, focusIds) {
     const vignettes = getClassVignettes(cls);
-    const itemsHtml = vignettes
+    const focusList = Array.isArray(focusIds) ? focusIds : [];
+    const defaultTab =
+      (focusList.length > 0 && vignettes.some((v) => v.id === focusList[0]) ? focusList[0] : "") ||
+      (vignettes.some((v) => v.id === vigRefActiveTab) ? vigRefActiveTab : "") ||
+      (vignettes[0] ? vignettes[0].id : "");
+    vigRefActiveTab = defaultTab;
+
+    const tabsHtml = vignettes
       .map((v) => {
+        const isActive = v.id === defaultTab;
+        const isFocused = focusList.includes(v.id);
+        return `
+          <button
+            type="button"
+            class="vig-tab-btn ${isActive ? "active" : ""}"
+            data-vig-tab="${escapeHtml(v.id)}"
+            aria-selected="${isActive ? "true" : "false"}"
+          >
+            ${isFocused ? '<span class="vig-tab-focus-dot" title="Sedang dibandingkan"></span>' : ""}
+            <span>${escapeHtml(v.id)} · ${escapeHtml(v.name)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    const panelsHtml = vignettes
+      .map((v) => {
+        const isActive = v.id === defaultTab;
         const paras = (v.paragraphs || [v.story]).map((p) => `<p>${p}</p>`).join("");
         return `
-          <div style="margin-bottom: 0.75rem; padding-bottom: 0.65rem; border-bottom: 1px solid var(--border-color, #e2e8f0);">
-            <strong>${escapeHtml(v.id)} — ${escapeHtml(v.name)}</strong>
+          <div class="vig-tab-panel ${isActive ? "" : "hidden"}" data-vig-panel="${escapeHtml(v.id)}">
             ${paras}
           </div>
         `;
@@ -2514,7 +2684,10 @@
           </button>
         </div>
         <div class="vignette-story-body ${vigRefCollapsed ? "hidden" : ""}" id="vig-ref-body">
-          ${itemsHtml}
+          <div class="vig-tabs" role="tablist" aria-label="Pilih tokoh profil kasus">
+            ${tabsHtml}
+          </div>
+          ${panelsHtml}
         </div>
       </div>
     `;
@@ -2523,12 +2696,28 @@
   function bindVignetteRefToggle() {
     const btn = document.getElementById("btn-toggle-vig-ref");
     const body = document.getElementById("vig-ref-body");
-    if (!btn || !body) return;
-    btn.addEventListener("click", () => {
-      vigRefCollapsed = !vigRefCollapsed;
-      body.classList.toggle("hidden", vigRefCollapsed);
-      btn.setAttribute("aria-expanded", String(!vigRefCollapsed));
-      btn.textContent = vigRefCollapsed ? "Lihat Cerita Kasus" : "Sembunyikan Cerita";
+    if (btn && body) {
+      btn.addEventListener("click", () => {
+        vigRefCollapsed = !vigRefCollapsed;
+        body.classList.toggle("hidden", vigRefCollapsed);
+        btn.setAttribute("aria-expanded", String(!vigRefCollapsed));
+        btn.textContent = vigRefCollapsed ? "Lihat Cerita Kasus" : "Sembunyikan Cerita";
+      });
+    }
+
+    appRoot.querySelectorAll("[data-vig-tab]").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        const targetVigId = tabBtn.dataset.vigTab;
+        vigRefActiveTab = targetVigId;
+        appRoot.querySelectorAll("[data-vig-tab]").forEach((b) => {
+          const act = b.dataset.vigTab === targetVigId;
+          b.classList.toggle("active", act);
+          b.setAttribute("aria-selected", act ? "true" : "false");
+        });
+        appRoot.querySelectorAll("[data-vig-panel]").forEach((p) => {
+          p.classList.toggle("hidden", p.dataset.vigPanel !== targetVigId);
+        });
+      });
     });
   }
 
@@ -2560,11 +2749,13 @@
         const ev = evaluateVigCsaCluster(cl.id, cls);
         const badge = statusBadgeInfo(ev);
         const rowsHtml = vignettes
-          .map((v) => {
+          .map((v, vIdx) => {
             const val = getVigCsaValue(cl.id, v.id);
+            const dotColor = CSA_PALETTE[vIdx % CSA_PALETTE.length];
             return `
               <div class="csa-member-row">
                 <div class="csa-member-name">
+                  <span class="csa-color-dot" style="background:${dotColor};"></span>
                   <span>${escapeHtml(v.id)} — ${escapeHtml(v.name)}</span>
                 </div>
                 <div class="csa-stepper">
@@ -2604,6 +2795,15 @@
           })
           .join("");
 
+        const segsHtml = vignettes
+          .map((v, vIdx) => {
+            const val = getVigCsaValue(cl.id, v.id) || 0;
+            const pct = totalPts > 0 ? Math.min(100, (val / totalPts) * 100) : 0;
+            const segColor = CSA_PALETTE[vIdx % CSA_PALETTE.length];
+            return `<div class="csa-dist-seg" data-vcsa-seg="${escapeHtml(cl.id)}:${escapeHtml(v.id)}" style="width:${pct.toFixed(1)}%;background:${segColor};" title="${escapeHtml(v.name)}: ${val}"></div>`;
+          })
+          .join("");
+
         return `
           <article class="csa-card" id="vcsa-card-${escapeHtml(cl.id)}">
             <div class="csa-header-row">
@@ -2613,6 +2813,7 @@
               </div>
               <span class="csa-status-pill ${badge.cls}" id="vcsa-status-${escapeHtml(cl.id)}">${escapeHtml(badge.text)}</span>
             </div>
+            <div class="csa-dist-bar" aria-hidden="true">${segsHtml}</div>
             <div class="csa-member-list">
               ${rowsHtml}
             </div>
@@ -2631,7 +2832,7 @@
         <p class="target-sub">${vignettes.map((v) => escapeHtml(v.name)).join(", ")} &bull; Tanpa menilai diri sendiri &bull; Rata-rata acuan: ${perMember} poin/tokoh</p>
       </div>
 
-      ${renderVignetteRefCardHtml(cls)}
+      ${renderVignetteRefCardHtml(cls, [pair.leftId, pair.rightId])}
 
       <div class="alert alert-info" style="margin-bottom: 1rem;">
         Bagikan total <strong>${totalPts} poin</strong> di antara ketiga tokoh kasus (<strong>tanpa menyertakan Anda sendiri</strong>) pada setiap klaster proyek di bawah ini.
@@ -2664,6 +2865,17 @@
         card.classList.remove("item-invalid");
         err.classList.add("hidden");
       }
+      let usedPct = 0;
+      vignettes.forEach((v) => {
+        const seg = appRoot.querySelector(`[data-vcsa-seg="${CSS.escape(clusterId)}:${CSS.escape(v.id)}"]`);
+        if (seg) {
+          const val = getVigCsaValue(clusterId, v.id) || 0;
+          const pct = totalPts > 0 ? Math.max(0, Math.min(100 - usedPct, (val / totalPts) * 100)) : 0;
+          usedPct += pct;
+          seg.style.width = `${pct.toFixed(1)}%`;
+          seg.title = `${v.name}: ${val}`;
+        }
+      });
     };
 
     appRoot.querySelectorAll("[data-vcsa-input]").forEach((inp) => {
@@ -2823,7 +3035,7 @@
         </div>
       </div>
 
-      ${renderVignetteRefCardHtml(cls)}
+      ${renderVignetteRefCardHtml(cls, [pair.leftId, pair.rightId])}
 
       <div class="alert alert-info" style="margin-bottom: 1rem;">
         Bagikan <strong>3 poin</strong> antara kedua tokoh kasus pada setiap klaster di bawah ini (tidak ada nilai seri, tanpa menilai diri sendiri).
@@ -2910,7 +3122,7 @@
       .join("");
 
     appRoot.innerHTML = `
-      <section class="card">
+      <section class="card hero-card">
         <div class="course-badge">Tahap 1 (Profil Kasus) Selesai</div>
         <h2>Masuk ke Tahap 2: Penilaian Anggota Kelompok Anda</h2>
         <p class="card-lead">
@@ -3036,10 +3248,11 @@
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
         <button type="button" id="btn-next" class="btn btn-primary">Lanjut &rarr;</button>
       </div>
+      ${renderPageProgressPillHtml(peerName, { includeAc1: includeAc1, includeTesis: askTesis })}
     `;
 
     appRoot.innerHTML = html;
-    bindRubricAndOverallInteractions(peerName);
+    bindRubricAndOverallInteractions(peerName, { includeAc1: includeAc1, includeTesis: askTesis });
 
     if (askTesis) {
       appRoot.querySelectorAll('input[name="diag_tesis"]').forEach((radio) => {
@@ -3051,6 +3264,7 @@
           appRoot.querySelectorAll(".yn-option").forEach((lbl) => {
             lbl.classList.toggle("selected", lbl.contains(e.target));
           });
+          updatePageProgressPill(peerName, { includeAc1: includeAc1, includeTesis: askTesis });
         });
       });
     }
@@ -3147,10 +3361,11 @@
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
         <button type="button" id="btn-next" class="btn btn-primary">${nextLabel}</button>
       </div>
+      ${renderPageProgressPillHtml(step.targetId, {})}
     `;
 
     appRoot.innerHTML = html;
-    bindRubricAndOverallInteractions(step.targetId);
+    bindRubricAndOverallInteractions(step.targetId, {});
 
     appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -3486,12 +3701,14 @@
         const badge = statusBadgeInfo(ev);
 
         const rowsHtml = members
-          .map((m) => {
+          .map((m, mIdx) => {
             const val = getCsaValue(item.id, m);
             const isSelf = m === state.raterName;
+            const dotColor = CSA_PALETTE[mIdx % CSA_PALETTE.length];
             return `
               <div class="csa-member-row">
                 <div class="csa-member-name">
+                  <span class="csa-color-dot" style="background:${dotColor};"></span>
                   <span>${escapeHtml(m)}</span>
                   ${isSelf ? '<span class="self-badge">Anda</span>' : ""}
                 </div>
@@ -3532,6 +3749,15 @@
           })
           .join("");
 
+        const segsHtml = members
+          .map((m, mIdx) => {
+            const val = getCsaValue(item.id, m) || 0;
+            const pct = totalPts > 0 ? Math.min(100, (val / totalPts) * 100) : 0;
+            const segColor = CSA_PALETTE[mIdx % CSA_PALETTE.length];
+            return `<div class="csa-dist-seg" data-csa-seg="${escapeHtml(item.id)}:${escapeHtml(m)}" style="width:${pct.toFixed(1)}%;background:${segColor};" title="${escapeHtml(m)}: ${val}"></div>`;
+          })
+          .join("");
+
         return `
           <article class="csa-card" id="csa-card-${escapeHtml(item.id)}">
             <div class="csa-header-row">
@@ -3541,6 +3767,7 @@
               </div>
               <span class="csa-status-pill ${badge.cls}" id="csa-status-${escapeHtml(item.id)}">${escapeHtml(badge.text)}</span>
             </div>
+            <div class="csa-dist-bar" aria-hidden="true">${segsHtml}</div>
             <div class="csa-member-list">
               ${rowsHtml}
             </div>
@@ -3590,6 +3817,17 @@
         card.classList.remove("item-invalid");
         err.classList.add("hidden");
       }
+      let usedPct = 0;
+      members.forEach((m) => {
+        const seg = appRoot.querySelector(`[data-csa-seg="${CSS.escape(itemId)}:${CSS.escape(m)}"]`);
+        if (seg) {
+          const val = getCsaValue(itemId, m) || 0;
+          const pct = totalPts > 0 ? Math.max(0, Math.min(100 - usedPct, (val / totalPts) * 100)) : 0;
+          usedPct += pct;
+          seg.style.width = `${pct.toFixed(1)}%`;
+          seg.title = `${m}: ${val}`;
+        }
+      });
     };
 
     appRoot.querySelectorAll("[data-csa-input]").forEach((inp) => {
@@ -3821,17 +4059,19 @@
           </span>
         </label>
 
-        <label class="commitment-box" for="chk-research-consent" style="margin-top: 0.75rem; background: var(--surface-muted);">
-          <input
-            type="checkbox"
-            id="chk-research-consent"
-            ${state.researchConsent ? "checked" : ""}
-            ${isSubmitting ? "disabled" : ""}
-          />
-          <span>
-            <strong>Persetujuan Etik Riset (opsional):</strong> Saya menyetujui data respons saya yang telah <strong>dianonimkan</strong> digunakan untuk kepentingan penelitian psikometrika dan pengembangan instrumen penilaian sejawat. Pilihan ini bersifat sukarela dan tidak memengaruhi nilai mata kuliah.
-          </span>
-        </label>
+        <div class="context-box" style="margin-top: 0.75rem;">
+          <strong>Status Persetujuan Etik Riset:</strong>
+          ${
+            state.researchConsent === "Ya"
+              ? "Anda <strong>menyetujui</strong> data teranonim Anda digunakan untuk penelitian psikometrika."
+              : "Anda memilih <strong>tidak menyetujui</strong> penggunaan untuk riset (hanya untuk evaluasi mata kuliah)."
+          }
+          <div style="margin-top: 0.45rem;">
+            <button type="button" id="btn-toggle-research-consent" class="btn btn-secondary btn-small" ${isSubmitting ? "disabled" : ""}>
+              ${state.researchConsent === "Ya" ? "Ubah ke: Tidak Setuju" : "Ubah ke: Setuju"}
+            </button>
+          </div>
+        </div>
 
         <div class="form-group" style="margin-top: 1rem;">
           <label for="input-course-feedback">
@@ -3907,11 +4147,13 @@
       );
     });
 
-    const chkResearch = document.getElementById("chk-research-consent");
-    if (chkResearch) {
-      chkResearch.addEventListener("change", (e) => {
-        state.researchConsent = e.target.checked;
+    const btnToggleConsent = document.getElementById("btn-toggle-research-consent");
+    if (btnToggleConsent) {
+      btnToggleConsent.addEventListener("click", () => {
+        if (isSubmitting) return;
+        state.researchConsent = state.researchConsent === "Ya" ? "Tidak" : "Ya";
         saveDraft();
+        renderReviewStep();
       });
     }
 
@@ -4178,7 +4420,7 @@
       durasiDetik: durasiDetik,
       durasiFase: durasiFase,
       urutanBlok: ensureBlockOrder(cls),
-      izinRiset: state.researchConsent ? "Ya" : "Tidak",
+      izinRiset: state.researchConsent === "Ya" ? "Ya" : "Tidak",
       rows: rows,
       diagnostics: diagnostics,
       mfdpm: mfdpmRows,
@@ -4303,7 +4545,7 @@
       : "";
 
     appRoot.innerHTML = `
-      <section class="card">
+      <section class="card hero-card">
         ${
           !isPreview
             ? `
