@@ -32,6 +32,7 @@ window.PEER_ASSESSMENT_CONFIG = {
       askThesisScale: true,
       projectLabel: "proyek adaptasi alat ukur",
       groupDetailLabel: "Alat Ukur Kelompok",
+      counterbalanceMode: "cyclic3",
       // Ganti kode akses ini sesuai kesepakatan kelas (samakan dengan ACCESS_CODE di Code.gs)
       accessCode: "S2-PENGUKURAN-2026",
       // Tempel URL Web App Google Apps Script setelah deploy (akhiran /exec)
@@ -49,6 +50,23 @@ window.PEER_ASSESSMENT_CONFIG = {
         includeSelf: true,
         allowEqualSplit: false
       },
+      vignetteClusters: [
+        {
+          id: "K1",
+          title: "Klaster 1 — Persiapan &amp; Adaptasi (B1–B3: Penerjemahan, Review Ahli/CVI, Cognitive Interview)",
+          plainTitle: "Klaster 1 — Persiapan & Adaptasi (B1–B3: Penerjemahan, Review Ahli/CVI, Cognitive Interview)"
+        },
+        {
+          id: "K2",
+          title: "Klaster 2 — Laporan UTS, Pengumpulan &amp; Analisis Data (B4–B6)",
+          plainTitle: "Klaster 2 — Laporan UTS, Pengumpulan & Analisis Data (B4–B6)"
+        },
+        {
+          id: "K3",
+          title: "Klaster 3 — Presentasi Progres, Revisi Dosen &amp; Draf Artikel Akhir (B7–B8)",
+          plainTitle: "Klaster 3 — Presentasi Progres, Revisi Dosen & Draf Artikel Akhir (B7–B8)"
+        }
+      ],
       // Hanya dipakai saat Mode Pratinjau Lokal (ketika googleClientId / appsScriptUrl masih kosong).
       // Pada mode live, daftar kelompok & mahasiswa diambil otomatis dari tab `roster` Google Sheets.
       previewGroups: [
@@ -73,6 +91,7 @@ window.PEER_ASSESSMENT_CONFIG = {
       askThesisScale: false,
       projectLabel: "proyek penelitian eksperimen",
       groupDetailLabel: "Topik Eksperimen",
+      counterbalanceMode: "cyclic3",
       mfdpm: {
         enabled: true,
         includeSelf: true,
@@ -100,6 +119,23 @@ window.PEER_ASSESSMENT_CONFIG = {
         includeSelf: true,
         allowEqualSplit: false
       },
+      vignetteClusters: [
+        {
+          id: "K1",
+          title: "Klaster 1 — Perancangan &amp; Persiapan Eksperimen (B1–B3)",
+          plainTitle: "Klaster 1 — Perancangan & Persiapan Eksperimen (B1–B3)"
+        },
+        {
+          id: "K2",
+          title: "Klaster 2 — Pengambilan &amp; Analisis Data (B4–B5)",
+          plainTitle: "Klaster 2 — Pengambilan & Analisis Data (B4–B5)"
+        },
+        {
+          id: "K3",
+          title: "Klaster 3 — Presentasi Responsi &amp; Pelaporan (B6–B7)",
+          plainTitle: "Klaster 3 — Presentasi Responsi & Pelaporan (B6–B7)"
+        }
+      ],
       vignetteContext:
         "<strong>Bayangkan Anda berada dalam satu kelompok penelitian eksperimen bersama tiga rekan: Dimas, Nadia, dan Fajar.</strong> Sejak awal semester, kelompok Anda sepakat membagi tugas secara merata di setiap tahap—mulai dari eksplorasi topik, penyusunan proposal UTS, pengembangan material dan uji coba prosedur, pengambilan data partisipan, analisis data, responsi, hingga penulisan laporan akhir dan manuskrip jurnal.",
       vignettes: [
@@ -414,6 +450,7 @@ window.PEER_ASSESSMENT_CONFIG = {
       course: "Konstruksi Tes dan Penyusunan Skala Psikologi",
       active: false,
       inactiveMessage: "Formulir untuk kelas ini belum dibuka.",
+      counterbalanceMode: "cyclic3",
       accessCode: "S1-KONSTRUKSI-2027",
       appsScriptUrl: "",
       mfdpm: {

@@ -8,7 +8,7 @@
     return;
   }
 
-  const STORAGE_KEY = "peer_assessment_mfrm_draft_v5";
+  const STORAGE_KEY = "peer_assessment_mfrm_draft_v6";
   const TOKEN_STORAGE_KEY = "peer_assessment_mfrm_idtoken_v3";
 
   // Theme & accent controls (synced with rahmuldam.github.io)
@@ -105,6 +105,20 @@
   let submittedReceipt = null;
   let gisWaitTimer = null;
   let lastRenderedKey = "";
+  let vigRefCollapsed = true;
+  let activeTimerBucket = null;
+  let activeTimerStartedAt = 0;
+
+  function createEmptyPhaseDurations() {
+    return {
+      vig_bars: 0,
+      vig_csa: 0,
+      vig_mfdpm: 0,
+      kel_bars: 0,
+      kel_csa: 0,
+      kel_mfdpm: 0
+    };
+  }
 
   function createEmptyState() {
     return {
@@ -119,7 +133,9 @@
       raterName: "",
       peerNames: [],
       startedAt: "",
+      blockOrder: "",
       commitmentChecked: false,
+      researchConsent: false,
       courseFeedback: "",
       // ratings[targetId] = { B1: 0..3, ..., B8: 0..3 }
       ratings: {},
@@ -134,12 +150,20 @@
         ac1: null,
         ac2: null
       },
-      // MF-DPM pairwise comparison state
+      // Vignette CSA (30 poin per klaster K1-K3, tanpa diri sendiri)
+      vignetteCsaResponses: {},
+      // Vignette MF-DPM (3 pasangan V1-V3 x 3 klaster K1-K3)
+      vignetteMfdpmSignature: "",
+      vignetteMfdpmPairs: [],
+      vignetteMfdpmResponses: {},
+      // MF-DPM pairwise comparison state (Kelompok nyata)
       mfdpmSignature: "",
       mfdpmPairs: [],
       mfdpmResponses: {},
-      // CSA (Constant-Sum Allocation 10*Mg per item)
-      csaResponses: {}
+      // CSA (Constant-Sum Allocation 10*Mg per item, Kelompok nyata)
+      csaResponses: {},
+      // Phase-level durations in ms
+      phaseDurationsMs: createEmptyPhaseDurations()
     };
   }
 
@@ -573,6 +597,288 @@
     return getClassItems(activeCls).every((item) => evaluateCsaItem(item.id, activeCls).ok);
   }
 
+  // --- VIGNETTE CLUSTERS, VIGNETTE CSA, & VIGNETTE MF-DPM HELPERS ---
+  function getVignetteClusters(cls) {
+    if (cls && Array.isArray(cls.vignetteClusters) && cls.vignetteClusters.length > 0) {
+      return cls.vignetteClusters;
+    }
+    if (cls && cls.mfdpm && Array.isArray(cls.mfdpm.dimensions) && cls.mfdpm.dimensions.length > 0) {
+      return cls.mfdpm.dimensions;
+    }
+    return [
+      { id: "K1", title: "Klaster 1 — Tahap Awal &amp; Persiapan", plainTitle: "Klaster 1 — Tahap Awal & Persiapan" },
+      { id: "K2", title: "Klaster 2 — Pelaksanaan &amp; Pengolahan Data", plainTitle: "Klaster 2 — Pelaksanaan & Pengolahan Data" },
+      { id: "K3", title: "Klaster 3 — Presentasi &amp; Pelaporan Akhir", plainTitle: "Klaster 3 — Presentasi & Pelaporan Akhir" }
+    ];
+  }
+
+  function getVigCsaTotalPoints(cls) {
+    const vignettes = getClassVignettes(cls);
+    const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
+    return perMember * vignettes.length;
+  }
+
+  function getVigCsaValue(clusterId, vigId) {
+    if (!state.vignetteCsaResponses || !state.vignetteCsaResponses[clusterId]) return null;
+    const raw = state.vignetteCsaResponses[clusterId][vigId];
+    if (raw === null || raw === undefined || raw === "") return null;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  }
+
+  function setVigCsaValue(clusterId, vigId, val) {
+    if (!state.vignetteCsaResponses || typeof state.vignetteCsaResponses !== "object") {
+      state.vignetteCsaResponses = {};
+    }
+    if (!state.vignetteCsaResponses[clusterId] || typeof state.vignetteCsaResponses[clusterId] !== "object") {
+      state.vignetteCsaResponses[clusterId] = {};
+    }
+    if (val === null || val === undefined || val === "") {
+      delete state.vignetteCsaResponses[clusterId][vigId];
+    } else {
+      state.vignetteCsaResponses[clusterId][vigId] = val;
+    }
+    saveDraft();
+  }
+
+  function evaluateVigCsaCluster(clusterId, cls) {
+    const activeCls = cls || getSelectedClass();
+    const vignettes = getClassVignettes(activeCls);
+    const total = getVigCsaTotalPoints(activeCls);
+    const allowEqualSplit = Boolean(activeCls && activeCls.csa && activeCls.csa.allowEqualSplit);
+
+    let allFilled = true;
+    let sum = 0;
+    const vals = [];
+    vignettes.forEach((v) => {
+      const val = getVigCsaValue(clusterId, v.id);
+      if (val === null) {
+        allFilled = false;
+      } else {
+        sum += val;
+        vals.push(val);
+      }
+    });
+
+    const remaining = total - sum;
+    const isEqualSplit =
+      allFilled &&
+      vignettes.length >= 2 &&
+      sum === total &&
+      vals.every((v) => v === vals[0]);
+
+    if (!allFilled) {
+      return {
+        complete: false,
+        sum,
+        total,
+        remaining,
+        isEqualSplit: false,
+        ok: false,
+        message: `Isi angka untuk semua ${vignettes.length} tokoh kasus (sisa ${remaining} dari ${total} poin).`
+      };
+    }
+    if (sum !== total) {
+      return {
+        complete: true,
+        sum,
+        total,
+        remaining,
+        isEqualSplit: false,
+        ok: false,
+        message:
+          remaining > 0
+            ? `Jumlah poin masih kurang ${remaining} (saat ini ${sum}/${total}).`
+            : `Jumlah poin melebihi batas sebanyak ${Math.abs(remaining)} (saat ini ${sum}/${total}).`
+      };
+    }
+    if (!allowEqualSplit && isEqualSplit) {
+      return {
+        complete: true,
+        sum,
+        total,
+        remaining: 0,
+        isEqualSplit: true,
+        ok: false,
+        message: `Tidak boleh sama rata (${vals[0]} untuk semua tokoh kasus). Berikan perbedaan minimal 1 poin.`
+      };
+    }
+    return {
+      complete: true,
+      sum,
+      total,
+      remaining: 0,
+      isEqualSplit,
+      ok: true,
+      message: ""
+    };
+  }
+
+  function isVigCsaAllComplete(cls) {
+    const activeCls = cls || getSelectedClass();
+    if (!isCsaEnabled(activeCls)) return true;
+    return getVignetteClusters(activeCls).every((cl) => evaluateVigCsaCluster(cl.id, activeCls).ok);
+  }
+
+  function ensureVignetteMfdpmPairs(cls) {
+    if (!isMfdpmEnabled(cls) || !state.raterName) {
+      state.vignetteMfdpmSignature = "";
+      state.vignetteMfdpmPairs = [];
+      return;
+    }
+    const vignettes = getClassVignettes(cls);
+    if (vignettes.length < 2) {
+      state.vignetteMfdpmSignature = "";
+      state.vignetteMfdpmPairs = [];
+      return;
+    }
+    const sig = `${cls.id}|vig|${state.raterName}|${vignettes.map((v) => v.id).join(",")}`;
+    if (
+      state.vignetteMfdpmSignature === sig &&
+      Array.isArray(state.vignetteMfdpmPairs) &&
+      state.vignetteMfdpmPairs.length > 0
+    ) {
+      return;
+    }
+
+    const rawPairs = [];
+    for (let i = 0; i < vignettes.length; i++) {
+      for (let j = i + 1; j < vignettes.length; j++) {
+        rawPairs.push([vignettes[i], vignettes[j]]);
+      }
+    }
+
+    const seed = simpleHash(state.raterName + "|vig");
+    const leftCount = {};
+    vignettes.forEach((v) => {
+      leftCount[v.id] = 0;
+    });
+
+    const pairs = rawPairs.map((pair, idx) => {
+      let a = pair[0];
+      let b = pair[1];
+      const preferSwap =
+        leftCount[a.id] > leftCount[b.id] ||
+        (leftCount[a.id] === leftCount[b.id] && (seed + idx) % 2 === 1);
+      if (preferSwap) {
+        const tmp = a;
+        a = b;
+        b = tmp;
+      }
+      leftCount[a.id] += 1;
+
+      return {
+        id: `VP${idx + 1}`,
+        leftId: a.id,
+        rightId: b.id,
+        leftName: a.name,
+        rightName: b.name
+      };
+    });
+
+    for (let k = pairs.length - 1; k > 0; k--) {
+      const swapIdx = (seed + k * 5) % (k + 1);
+      const t = pairs[k];
+      pairs[k] = pairs[swapIdx];
+      pairs[swapIdx] = t;
+    }
+
+    state.vignetteMfdpmSignature = sig;
+    state.vignetteMfdpmPairs = pairs;
+    state.vignetteMfdpmResponses = {};
+  }
+
+  function getVigMfdpmChoice(pairId, dimId) {
+    if (!state.vignetteMfdpmResponses || !state.vignetteMfdpmResponses[pairId]) return null;
+    const val = state.vignetteMfdpmResponses[pairId][dimId];
+    return val === 0 || val === 1 || val === 2 || val === 3 ? val : null;
+  }
+
+  function setVigMfdpmChoice(pairId, dimId, catY) {
+    if (!state.vignetteMfdpmResponses || typeof state.vignetteMfdpmResponses !== "object") {
+      state.vignetteMfdpmResponses = {};
+    }
+    if (!state.vignetteMfdpmResponses[pairId]) state.vignetteMfdpmResponses[pairId] = {};
+    state.vignetteMfdpmResponses[pairId][dimId] = catY;
+    saveDraft();
+  }
+
+  function isVigMfdpmPairComplete(pairId, cls) {
+    return getVignetteClusters(cls).every((d) => getVigMfdpmChoice(pairId, d.id) !== null);
+  }
+
+  // --- 3-BLOCK COUNTERBALANCING & PHASE TIMER HELPERS ---
+  function ensureBlockOrder(cls) {
+    const mode = (cls && cls.counterbalanceMode) || "cyclic3";
+    const orders =
+      mode === "full6"
+        ? ["ABC", "ACB", "BAC", "BCA", "CAB", "CBA"]
+        : mode === "fixed"
+        ? ["ABC"]
+        : ["ABC", "BCA", "CAB"];
+    const key = ((state.userEmail || state.raterName || "").toLowerCase()) + "|" + (cls ? cls.id : "");
+    const idx = simpleHash(key) % orders.length;
+    state.blockOrder = orders[idx];
+    return state.blockOrder;
+  }
+
+  function getStepTimerBucket(step) {
+    if (!step) return null;
+    if (step.type === "vignette") return "vig_bars";
+    if (step.type === "vignette_csa") return "vig_csa";
+    if (step.type === "vignette_mfdpm") return "vig_mfdpm";
+    if (step.type === "peer" || step.type === "self") return "kel_bars";
+    if (step.type === "csa") return "kel_csa";
+    if (step.type === "mfdpm") return "kel_mfdpm";
+    return null;
+  }
+
+  function flushPhaseTimer() {
+    if (!state.phaseDurationsMs || typeof state.phaseDurationsMs !== "object") {
+      state.phaseDurationsMs = createEmptyPhaseDurations();
+    }
+    if (activeTimerBucket && activeTimerStartedAt > 0) {
+      const elapsed = Math.max(0, Date.now() - activeTimerStartedAt);
+      state.phaseDurationsMs[activeTimerBucket] =
+        (Number(state.phaseDurationsMs[activeTimerBucket]) || 0) + elapsed;
+    }
+    activeTimerStartedAt = Date.now();
+  }
+
+  function syncPhaseTimer(step) {
+    flushPhaseTimer();
+    activeTimerBucket = getStepTimerBucket(step);
+    activeTimerStartedAt = Date.now();
+  }
+
+  function goToStep(idx) {
+    flushPhaseTimer();
+    currentStepIndex = Math.max(0, Math.min(idx, steps.length - 1));
+    saveDraft();
+    render();
+    scrollToTop();
+  }
+
+  function getBlockLabel(blockCode) {
+    if (blockCode === "A") return "Rubrik Perilaku &amp; Bintang (Rekan &amp; Diri Sendiri)";
+    if (blockCode === "B") return "Distribusi Poin Kelompok";
+    if (blockCode === "C") return "Perbandingan Berpasangan 3 Poin";
+    return "";
+  }
+
+  function getNextStepLabel(nextStep) {
+    if (!nextStep) return "Lanjut &rarr;";
+    if (nextStep.type === "review") return "Tinjau &amp; Kirim &rarr;";
+    if (nextStep.type === "vignette_csa") return "Lanjut ke Distribusi Poin Kasus &rarr;";
+    if (nextStep.type === "vignette_mfdpm") return "Lanjut ke Perbandingan Kasus &rarr;";
+    if (nextStep.type === "group_intro") return "Lanjut ke Penilaian Kelompok Nyata &rarr;";
+    if (nextStep.type === "peer") return "Lanjut ke Rubrik Rekan &rarr;";
+    if (nextStep.type === "self") return "Lanjut ke Penilaian Diri Sendiri &rarr;";
+    if (nextStep.type === "csa") return "Lanjut ke Distribusi Poin Kelompok &rarr;";
+    if (nextStep.type === "mfdpm") return "Lanjut ke Perbandingan Berpasangan &rarr;";
+    return "Lanjut &rarr;";
+  }
+
   function decodeMfdpmCategory(catY) {
     if (catY === 3) {
       return { poin_kiri: 3, poin_kanan: 0, kategori_y: 3, proses1_x: 1, proses2_z: 1 };
@@ -698,10 +1004,12 @@
       { type: "identity", phase: "identity", label: "Identitas Penilai" },
       { type: "intro", phase: "intro", label: "Pengantar & Panduan Pengisian" }
     ];
+
+    // 1. Fase Profil Kasus (urutan tetap, tanpa menilai diri sendiri)
     vignettes.forEach((v, idx) => {
       list.push({
         type: "vignette",
-        phase: "vignette",
+        phase: "vignette_all",
         targetId: v.id,
         vignette: v,
         indexInPhase: idx + 1,
@@ -709,47 +1017,87 @@
         label: `Profil Kasus ${idx + 1} dari ${vignettes.length} (${v.name})`
       });
     });
-    const peers = getPeerNames();
-    peers.forEach((peerName, idx) => {
+
+    ensureVignetteMfdpmPairs(cls);
+    if (isCsaEnabled(cls) && vignettes.length >= 2) {
       list.push({
-        type: "peer",
-        phase: "peer",
-        targetId: peerName,
-        peerName: peerName,
-        indexInPhase: idx + 1,
-        totalInPhase: peers.length,
-        label: `Penilaian Rekan ${idx + 1} dari ${peers.length}`
-      });
-    });
-    if (state.raterName) {
-      list.push({
-        type: "self",
-        phase: "self",
-        targetId: state.raterName,
-        label: "Penilaian Diri Sendiri"
+        type: "vignette_csa",
+        phase: "vignette_all",
+        label: "Distribusi Poin Profil Kasus"
       });
     }
-    ensureMfdpmPairs(cls);
-    if (isCsaEnabled(cls) && getCsaMembers().length >= 2) {
-      list.push({
-        type: "csa",
-        phase: "csa",
-        label: "Distribusi Poin Kelompok"
-      });
-    }
-    if (isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0) {
-      state.mfdpmPairs.forEach((pair, idx) => {
+    if (isMfdpmEnabled(cls) && state.vignetteMfdpmPairs.length > 0) {
+      state.vignetteMfdpmPairs.forEach((pair, idx) => {
         list.push({
-          type: "mfdpm",
-          phase: "mfdpm",
+          type: "vignette_mfdpm",
+          phase: "vignette_all",
           pairId: pair.id,
           pair: pair,
           indexInPhase: idx + 1,
-          totalInPhase: state.mfdpmPairs.length,
-          label: `Perbandingan Berpasangan ${idx + 1} dari ${state.mfdpmPairs.length}`
+          totalInPhase: state.vignetteMfdpmPairs.length,
+          label: `Perbandingan Profil Kasus ${idx + 1} dari ${state.vignetteMfdpmPairs.length}`
         });
       });
     }
+
+    // 2. Halaman Transisi ke Penilaian Kelompok Nyata
+    const blockOrder = ensureBlockOrder(cls);
+    list.push({
+      type: "group_intro",
+      phase: "group_intro",
+      label: "Transisi: Penilaian Kelompok Nyata"
+    });
+
+    // 3. Fase Kelompok Nyata (3 blok counterbalanced: A = BARS+Bintang+Self, B = CSA, C = MF-DPM)
+    const peers = getPeerNames();
+    ensureMfdpmPairs(cls);
+
+    blockOrder.split("").forEach((blk) => {
+      if (blk === "A") {
+        peers.forEach((peerName, idx) => {
+          list.push({
+            type: "peer",
+            phase: "block_A",
+            targetId: peerName,
+            peerName: peerName,
+            indexInPhase: idx + 1,
+            totalInPhase: peers.length,
+            label: `Penilaian Rekan ${idx + 1} dari ${peers.length}`
+          });
+        });
+        if (state.raterName) {
+          list.push({
+            type: "self",
+            phase: "block_A",
+            targetId: state.raterName,
+            label: "Penilaian Diri Sendiri"
+          });
+        }
+      } else if (blk === "B") {
+        if (isCsaEnabled(cls) && getCsaMembers().length >= 2) {
+          list.push({
+            type: "csa",
+            phase: "block_B",
+            label: "Distribusi Poin Kelompok"
+          });
+        }
+      } else if (blk === "C") {
+        if (isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0) {
+          state.mfdpmPairs.forEach((pair, idx) => {
+            list.push({
+              type: "mfdpm",
+              phase: "block_C",
+              pairId: pair.id,
+              pair: pair,
+              indexInPhase: idx + 1,
+              totalInPhase: state.mfdpmPairs.length,
+              label: `Perbandingan Berpasangan ${idx + 1} dari ${state.mfdpmPairs.length}`
+            });
+          });
+        }
+      }
+    });
+
     list.push({ type: "review", phase: "review", label: "Tinjau & Kirim" });
     steps = list;
   }
@@ -927,18 +1275,29 @@
     progressFill.style.width = `${pct}%`;
     progressBarRole.setAttribute("aria-valuenow", String(pct));
 
-    const phaseOrder = ["identity", "intro", "vignette", "peer", "self", "csa", "mfdpm", "review"];
-    const activePhaseIdx = phaseOrder.indexOf(step ? step.phase : "identity");
-    const csaOn = isCsaEnabled(cls);
-    phasePills.querySelectorAll("li").forEach((li) => {
-      if (li.dataset.phase === "csa") {
-        li.classList.toggle("hidden", !csaOn);
-      }
-      const pIdx = phaseOrder.indexOf(li.dataset.phase);
-      li.classList.remove("active", "done");
-      if (pIdx === activePhaseIdx) li.classList.add("active");
-      else if (pIdx < activePhaseIdx) li.classList.add("done");
+    const csaOn = isCsaEnabled(cls) && getCsaMembers().length >= 2;
+    const mfdpmOn = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
+    const blockOrder = ensureBlockOrder(cls);
+    const pillDefs = [
+      { phase: "identity", label: "Identitas" },
+      { phase: "intro", label: "Pengantar" },
+      { phase: "vignette_all", label: "Profil Kasus" },
+      { phase: "group_intro", label: "Kelompok" }
+    ];
+    blockOrder.split("").forEach((blk) => {
+      if (blk === "A") pillDefs.push({ phase: "block_A", label: "Rubrik & Bintang" });
+      else if (blk === "B" && csaOn) pillDefs.push({ phase: "block_B", label: "Distribusi Poin" });
+      else if (blk === "C" && mfdpmOn) pillDefs.push({ phase: "block_C", label: "Perbandingan" });
     });
+    pillDefs.push({ phase: "review", label: "Kirim" });
+
+    const activePhaseIdx = pillDefs.findIndex((p) => p.phase === (step ? step.phase : "identity"));
+    phasePills.innerHTML = pillDefs
+      .map((p, idx) => {
+        const clsName = idx === activePhaseIdx ? "active" : idx < activePhaseIdx ? "done" : "";
+        return `<li data-phase="${p.phase}" class="${clsName}">${idx + 1}. ${escapeHtml(p.label)}</li>`;
+      })
+      .join("");
   }
 
   function scrollToTop() {
@@ -959,6 +1318,7 @@
     updateHeaderAndProgress();
 
     const step = steps[currentStepIndex];
+    syncPhaseTimer(submittedReceipt ? null : step);
     const renderKey = submittedReceipt ? "success" : `${currentStepIndex}:${step ? step.type : ""}`;
     const shouldAnimate = renderKey !== lastRenderedKey;
     lastRenderedKey = renderKey;
@@ -971,6 +1331,12 @@
       renderIntroStep();
     } else if (step.type === "vignette") {
       renderVignetteStep(step);
+    } else if (step.type === "vignette_csa") {
+      renderVignetteCsaStep();
+    } else if (step.type === "vignette_mfdpm") {
+      renderVignetteMfdpmStep(step);
+    } else if (step.type === "group_intro") {
+      renderGroupIntroStep();
     } else if (step.type === "peer") {
       renderPeerStep(step);
     } else if (step.type === "self") {
@@ -1528,6 +1894,7 @@
     const cls = getSelectedClass();
     const items = getClassItems(cls);
     const vignettes = getClassVignettes(cls);
+    const vigClusters = getVignetteClusters(cls);
     const vignetteNames = vignettes.map((v) => escapeHtml(v.name)).join(", ");
     const itemRange = getItemRangeText(cls);
     const projectLabel = getProjectLabel(cls);
@@ -1536,9 +1903,20 @@
     const scaleText = getGroupScaleText();
     const peers = getPeerNames();
     const mfdpmCount = isMfdpmEnabled(cls) ? state.mfdpmPairs.length : 0;
+    const vigMfdpmCount = isMfdpmEnabled(cls) ? state.vignetteMfdpmPairs.length : 0;
     const csaOn = isCsaEnabled(cls) && getCsaMembers().length >= 2;
+    const vigCsaOn = isCsaEnabled(cls) && vignettes.length >= 2;
     const csaTotalPts = getCsaTotalPoints(cls);
-    const totalTargets = vignettes.length + peers.length + 1 + mfdpmCount + (csaOn ? 1 : 0);
+    const vigCsaTotalPts = getVigCsaTotalPoints(cls);
+    const blockOrder = ensureBlockOrder(cls);
+    const totalParts =
+      vignettes.length +
+      (vigCsaOn ? 1 : 0) +
+      vigMfdpmCount +
+      peers.length +
+      1 +
+      mfdpmCount +
+      (csaOn ? 1 : 0);
 
     const itemsSummaryHtml = items
       .map(
@@ -1549,6 +1927,22 @@
         </div>
       `
       )
+      .join("");
+
+    const groupBlockBullets = blockOrder
+      .split("")
+      .map((blk) => {
+        if (blk === "A") {
+          return `<li><strong>Rubrik Perilaku &amp; Penilaian Umum</strong> — menilai <strong>${peers.length} rekan sekelompok</strong> (${peers.map(escapeHtml).join(", ")}) dan <strong>diri sendiri</strong> (${escapeHtml(state.raterName)}) pada <code>${escapeHtml(itemRange)}</code> + 4 aspek bintang (<code>0–5</code>)${askTesis ? " + pertanyaan singkat alat ukur tesis" : ""}.</li>`;
+        }
+        if (blk === "B" && csaOn) {
+          return `<li><strong>Distribusi Poin Kelompok (${csaTotalPts} Poin per Tahap)</strong> — membagikan tepat <strong>${csaTotalPts} poin</strong> kepada seluruh anggota kelompok (<strong>termasuk diri sendiri</strong>) pada setiap tahap <code>${escapeHtml(itemRange)}</code> tanpa pembagian sama rata.</li>`;
+        }
+        if (blk === "C" && mfdpmCount > 0) {
+          return `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri, <strong>termasuk diri sendiri</strong>).</li>`;
+        }
+        return "";
+      })
       .join("");
 
     const html = `
@@ -1580,34 +1974,37 @@
             Setiap butir menggunakan skala perilaku <strong><code>0</code> hingga <code>3</code></strong> (<em>Tidak berkontribusi</em>, <em>Kontribusi terbatas</em>, <em>Kontribusi sesuai porsi</em>, hingga <em>Kontribusi melampaui porsi</em>). Deskripsi pada tiap pilihan adalah <strong>contoh perilaku</strong> untuk membantu Anda menentukan level yang paling sesuai.
           </p>
           <p>
-            Selain itu, pada penilaian rekan sekelompok tersedia <strong>kolom catatan opsional</strong> di setiap butir jika ada hal khusus yang ingin disampaikan terkait rekan Anda pada butir tersebut, atau jika ada hal yang tidak tertangkap oleh rubrik pada butir tersebut. Terdapat pula <strong>penilaian secara umum (rentang <code>0–5</code> bintang untuk 4 aspek)</strong> di akhir setiap profil/orang yang dinilai.
+            Selain itu, pada penilaian rekan sekelompok tersedia <strong>kolom catatan opsional</strong> di setiap butir jika ada hal khusus yang ingin disampaikan, serta <strong>penilaian secara umum (rentang <code>0–5</code> bintang untuk 4 aspek)</strong> di akhir setiap profil/orang yang dinilai.
           </p>
         </div>
 
         <div class="intro-block">
-          <h3 class="intro-heading">${svgIcon("route")}<span>Alur Pengisian yang Akan Anda Lalui (${totalTargets} Bagian)</span></h3>
+          <h3 class="intro-heading">${svgIcon("route")}<span>Alur Pengisian dalam 2 Tahap Besar (${totalParts} Bagian)</span></h3>
+          <p style="margin-bottom: 0.45rem;"><strong>Tahap 1 — Penilaian ${vignettes.length} Profil Kasus Fiktif (Sekaligus Latihan Operasional):</strong></p>
+          <ol class="intro-list" style="margin-bottom: 0.75rem;">
+            <li><strong>Rubrik &amp; Bintang Profil Kasus</strong> — menilai ${vignettes.length} tokoh fiktif (${vignetteNames}) dengan rubrik <code>${escapeHtml(itemRange)}</code> dan 4 aspek bintang (<code>0–5</code>).</li>
+            ${
+              vigCsaOn
+                ? `<li><strong>Distribusi Poin Profil Kasus (${vigCsaTotalPts} Poin per Klaster)</strong> — membagikan tepat <strong>${vigCsaTotalPts} poin</strong> di antara ${vignetteNames} pada ${vigClusters.length} klaster proyek (tanpa sama rata).</li>`
+                : ""
+            }
+            ${
+              vigMfdpmCount > 0
+                ? `<li><strong>Perbandingan Berpasangan Profil Kasus (${vigMfdpmCount} Pasangan)</strong> — membagikan tepat 3 poin tanpa seri antarpasangan tokoh kasus pada ${vigClusters.length} klaster.</li>`
+                : ""
+            }
+          </ol>
+          <p style="margin-bottom: 0.45rem;"><strong>Tahap 2 — Penilaian Kelompok Nyata (Anda Juga Menilai Diri Sendiri):</strong></p>
           <ol class="intro-list">
-            <li><strong>Menilai ${vignettes.length} Profil Kasus Fiktif</strong> (${vignetteNames}) menggunakan rubrik <code>${escapeHtml(itemRange)}</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
-            <li><strong>Menilai ${peers.length} Rekan Sekelompok Anda</strong> (${peers.map(escapeHtml).join(", ")}), mencakup rubrik <code>${escapeHtml(itemRange)}</code> (+ catatan opsional tiap butir), penilaian umum 4 aspek (<code>0–5</code> bintang), serta ${askTesis ? "2 pertanyaan tambahan singkat" : "catatan umum opsional"}.</li>
-            <li><strong>Menilai Kontribusi Diri Sendiri</strong> (${escapeHtml(state.raterName)}) menggunakan rubrik <code>${escapeHtml(itemRange)}</code> dan penilaian umum 4 aspek (<code>0–5</code> bintang).</li>
-            ${
-              csaOn
-                ? `<li><strong>Distribusi Poin Kelompok (${csaTotalPts} Poin per Tahap)</strong> — membagikan tepat <strong>${csaTotalPts} poin</strong> kepada seluruh anggota kelompok (termasuk diri sendiri) pada setiap tahap <code>${escapeHtml(itemRange)}</code> tanpa pembagian sama rata.</li>`
-                : ""
-            }
-            ${
-              mfdpmCount > 0
-                ? `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri) untuk melihat kontribusi relatif antar-anggota pada tiap tahap proyek.</li>`
-                : ""
-            }
+            ${groupBlockBullets}
             <li><strong>Meninjau &amp; Mengirimkan Penilaian</strong> setelah memastikan seluruh bagian lengkap.</li>
           </ol>
         </div>
 
         <div class="intro-block">
-          <h3 class="intro-heading">${svgIcon("users")}<span>Mengapa Ada ${vignettes.length} Kasus Tokoh Fiktif?</span></h3>
+          <h3 class="intro-heading">${svgIcon("users")}<span>Mengapa Ada ${vignettes.length} Kasus Tokoh Fiktif di Awal?</span></h3>
           <p>
-            Sebelum menilai rekan sekelompok, seluruh mahasiswa di kelas akan menilai <strong>${vignettes.length} tokoh fiktif yang sama (${vignetteNames})</strong> yang diceritakan berada dalam satu kelompok proyek bersama Anda. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong>, karena setiap orang bisa memiliki kecenderungan menilai yang lebih ketat atau lebih longgar. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka dan rubrik yang tersedia.
+            Sebelum menilai kelompok Anda sendiri, seluruh mahasiswa di kelas akan menilai <strong>${vignettes.length} tokoh fiktif yang sama (${vignetteNames})</strong> dengan seluruh format penilaian (rubrik, distribusi poin, dan perbandingan berpasangan)—<strong>tanpa menilai diri sendiri</strong>. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong> sekaligus sebagai <strong>latihan operasional</strong> agar Anda terbiasa dengan cara pengisian sebelum menilai rekan nyata. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka.
           </p>
         </div>
 
@@ -1627,39 +2024,15 @@
 
     appRoot.innerHTML = html;
 
-    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const catY = Number(btn.dataset.ac2Cat);
-        setAcChoice("ac2", catY);
-        const card = document.getElementById("mfdpm-card-ac2");
-        if (card) {
-          card.classList.remove("item-invalid");
-          const err = document.getElementById("mfdpm-err-ac2");
-          if (err) err.classList.add("hidden");
-          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
-            const sel = Number(b.dataset.ac2Cat) === catY;
-            b.classList.toggle("selected", sel);
-            b.setAttribute("aria-pressed", sel ? "true" : "false");
-          });
-        }
-      });
-    });
-
     document.getElementById("btn-prev").addEventListener("click", () => {
-      currentStepIndex = 0;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(0);
     });
 
     document.getElementById("btn-start-assessment").addEventListener("click", () => {
       if (!state.startedAt) {
         state.startedAt = new Date().toISOString();
       }
-      currentStepIndex = 2;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(2);
     });
   }
 
@@ -2097,10 +2470,7 @@
     });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
-      currentStepIndex -= 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex - 1);
     });
 
     document.getElementById("btn-next").addEventListener("click", () => {
@@ -2113,10 +2483,471 @@
         missingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      currentStepIndex += 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex + 1);
+    });
+  }
+
+  // --- COLLAPSIBLE VIGNETTE SUMMARY FOR VIGNETTE CSA & MF-DPM ---
+  function renderVignetteRefCardHtml(cls) {
+    const vignettes = getClassVignettes(cls);
+    const itemsHtml = vignettes
+      .map((v) => {
+        const paras = (v.paragraphs || [v.story]).map((p) => `<p>${p}</p>`).join("");
+        return `
+          <div style="margin-bottom: 0.75rem; padding-bottom: 0.65rem; border-bottom: 1px solid var(--border-color, #e2e8f0);">
+            <strong>${escapeHtml(v.id)} — ${escapeHtml(v.name)}</strong>
+            ${paras}
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="vignette-sticky" id="vignette-ref-sticky" style="margin-bottom: 1rem;">
+        <div class="vignette-sticky-header">
+          <div>
+            <span class="vignette-badge">Rujukan Cepat Profil Kasus</span>
+            <h3 class="vignette-sticky-title" style="font-size: 1rem;">Ringkasan Cerita ${vignettes.map((v) => escapeHtml(v.name)).join(", ")}</h3>
+          </div>
+          <button type="button" id="btn-toggle-vig-ref" class="btn-toggle-story" aria-expanded="${!vigRefCollapsed}">
+            ${vigRefCollapsed ? "Lihat Cerita Kasus" : "Sembunyikan Cerita"}
+          </button>
+        </div>
+        <div class="vignette-story-body ${vigRefCollapsed ? "hidden" : ""}" id="vig-ref-body">
+          ${itemsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function bindVignetteRefToggle() {
+    const btn = document.getElementById("btn-toggle-vig-ref");
+    const body = document.getElementById("vig-ref-body");
+    if (!btn || !body) return;
+    btn.addEventListener("click", () => {
+      vigRefCollapsed = !vigRefCollapsed;
+      body.classList.toggle("hidden", vigRefCollapsed);
+      btn.setAttribute("aria-expanded", String(!vigRefCollapsed));
+      btn.textContent = vigRefCollapsed ? "Lihat Cerita Kasus" : "Sembunyikan Cerita";
+    });
+  }
+
+  // --- STEP 3b: VIGNETTE CSA (30 POIN PER KLASTER, TANPA DIRI SENDIRI) ---
+  function renderVignetteCsaStep() {
+    const cls = getSelectedClass();
+    const clusters = getVignetteClusters(cls);
+    const vignettes = getClassVignettes(cls);
+    const totalPts = getVigCsaTotalPoints(cls);
+    const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
+
+    const statusBadgeInfo = (ev) => {
+      if (ev.ok) return { cls: "csa-ok", text: `Pas: ${ev.sum}/${ev.total}` };
+      if (!ev.complete) {
+        return {
+          cls: ev.remaining < 0 ? "csa-err" : "csa-warn",
+          text: `Sisa: ${ev.remaining} / ${ev.total}`
+        };
+      }
+      if (ev.isEqualSplit) return { cls: "csa-err", text: "Tidak boleh sama rata" };
+      return {
+        cls: "csa-err",
+        text: ev.remaining > 0 ? `Kurang ${ev.remaining} (${ev.sum}/${ev.total})` : `Lebih ${Math.abs(ev.remaining)} (${ev.sum}/${ev.total})`
+      };
+    };
+
+    const cardsHtml = clusters
+      .map((cl) => {
+        const ev = evaluateVigCsaCluster(cl.id, cls);
+        const badge = statusBadgeInfo(ev);
+        const rowsHtml = vignettes
+          .map((v) => {
+            const val = getVigCsaValue(cl.id, v.id);
+            return `
+              <div class="csa-member-row">
+                <div class="csa-member-name">
+                  <span>${escapeHtml(v.id)} — ${escapeHtml(v.name)}</span>
+                </div>
+                <div class="csa-stepper">
+                  <button
+                    type="button"
+                    class="csa-step-btn"
+                    data-vcsa-step="-1"
+                    data-vcsa-cluster="${escapeHtml(cl.id)}"
+                    data-vcsa-vig="${escapeHtml(v.id)}"
+                    aria-label="Kurangi poin ${escapeHtml(v.name)} pada ${escapeHtml(cl.id)}"
+                  >&minus;</button>
+                  <input
+                    type="number"
+                    min="0"
+                    max="${totalPts}"
+                    step="1"
+                    inputmode="numeric"
+                    class="csa-input"
+                    data-vcsa-input="1"
+                    data-vcsa-cluster="${escapeHtml(cl.id)}"
+                    data-vcsa-vig="${escapeHtml(v.id)}"
+                    value="${val !== null ? val : ""}"
+                    placeholder="0"
+                    aria-label="Poin ${escapeHtml(v.name)} pada ${escapeHtml(cl.id)}"
+                  />
+                  <button
+                    type="button"
+                    class="csa-step-btn"
+                    data-vcsa-step="1"
+                    data-vcsa-cluster="${escapeHtml(cl.id)}"
+                    data-vcsa-vig="${escapeHtml(v.id)}"
+                    aria-label="Tambah poin ${escapeHtml(v.name)} pada ${escapeHtml(cl.id)}"
+                  >+</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <article class="csa-card" id="vcsa-card-${escapeHtml(cl.id)}">
+            <div class="csa-header-row">
+              <div class="item-header">
+                <span class="item-code">${escapeHtml(cl.id)}</span>
+                <h3 class="item-title">${cl.title}</h3>
+              </div>
+              <span class="csa-status-pill ${badge.cls}" id="vcsa-status-${escapeHtml(cl.id)}">${escapeHtml(badge.text)}</span>
+            </div>
+            <div class="csa-member-list">
+              ${rowsHtml}
+            </div>
+            <div class="item-error-msg hidden" id="vcsa-err-${escapeHtml(cl.id)}"></div>
+          </article>
+        `;
+      })
+      .join("");
+
+    const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
+
+    appRoot.innerHTML = `
+      <div class="target-banner">
+        <div class="target-kicker">Tahap 1 — Profil Kasus Fiktif (Latihan Operasional)</div>
+        <h2>Distribusi Poin Profil Kasus (${totalPts} Poin per Klaster)</h2>
+        <p class="target-sub">${vignettes.map((v) => escapeHtml(v.name)).join(", ")} &bull; Tanpa menilai diri sendiri &bull; Rata-rata acuan: ${perMember} poin/tokoh</p>
+      </div>
+
+      ${renderVignetteRefCardHtml(cls)}
+
+      <div class="alert alert-info" style="margin-bottom: 1rem;">
+        Bagikan tepat <strong>${totalPts} poin</strong> di antara ketiga tokoh kasus (<strong>tanpa menyertakan Anda sendiri</strong>) pada setiap klaster proyek di bawah ini.
+        Angka <strong>0</strong> diperbolehkan, namun <strong>tidak boleh membagi sama rata</strong> (misalnya ${perMember}–${perMember}–${perMember}).
+      </div>
+
+      ${cardsHtml}
+
+      <div id="step-alert" class="alert alert-danger hidden"></div>
+
+      <div class="actions-bar">
+        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${nextLabel}</button>
+      </div>
+    `;
+
+    bindVignetteRefToggle();
+
+    const refreshCardStatus = (clusterId) => {
+      const ev = evaluateVigCsaCluster(clusterId, cls);
+      const badge = statusBadgeInfo(ev);
+      const pill = document.getElementById(`vcsa-status-${clusterId}`);
+      if (pill) {
+        pill.className = `csa-status-pill ${badge.cls}`;
+        pill.textContent = badge.text;
+      }
+      const card = document.getElementById(`vcsa-card-${clusterId}`);
+      const err = document.getElementById(`vcsa-err-${clusterId}`);
+      if (ev.ok && card && err) {
+        card.classList.remove("item-invalid");
+        err.classList.add("hidden");
+      }
+    };
+
+    appRoot.querySelectorAll("[data-vcsa-input]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const clusterId = inp.dataset.vcsaCluster;
+        const vigId = inp.dataset.vcsaVig;
+        const raw = inp.value.trim();
+        if (raw === "") {
+          setVigCsaValue(clusterId, vigId, null);
+        } else {
+          let n = parseInt(raw, 10);
+          if (isNaN(n) || n < 0) n = 0;
+          if (n > totalPts) n = totalPts;
+          if (String(n) !== raw) inp.value = String(n);
+          setVigCsaValue(clusterId, vigId, n);
+        }
+        refreshCardStatus(clusterId);
+      });
+    });
+
+    appRoot.querySelectorAll("[data-vcsa-step]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.vcsaStep);
+        const clusterId = btn.dataset.vcsaCluster;
+        const vigId = btn.dataset.vcsaVig;
+        const cur = getVigCsaValue(clusterId, vigId);
+        let next = cur === null ? (delta > 0 ? 1 : 0) : cur + delta;
+        next = Math.max(0, Math.min(totalPts, next));
+        setVigCsaValue(clusterId, vigId, next);
+
+        const inp = appRoot.querySelector(
+          `input[data-vcsa-cluster="${CSS.escape(clusterId)}"][data-vcsa-vig="${CSS.escape(vigId)}"]`
+        );
+        if (inp) inp.value = String(next);
+        refreshCardStatus(clusterId);
+      });
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      goToStep(currentStepIndex - 1);
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      let firstMissingEl = null;
+      clusters.forEach((cl) => {
+        const ev = evaluateVigCsaCluster(cl.id, cls);
+        const card = document.getElementById(`vcsa-card-${cl.id}`);
+        const err = document.getElementById(`vcsa-err-${cl.id}`);
+        if (card) card.classList.toggle("item-invalid", !ev.ok);
+        if (err) {
+          err.textContent = ev.message;
+          err.classList.toggle("hidden", ev.ok);
+        }
+        if (!ev.ok && !firstMissingEl) firstMissingEl = card;
+      });
+
+      const alertEl = document.getElementById("step-alert");
+      if (firstMissingEl) {
+        alertEl.textContent = `Mohon pastikan setiap klaster berjumlah tepat ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`;
+        alertEl.classList.remove("hidden");
+        firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
+      goToStep(currentStepIndex + 1);
+    });
+  }
+
+  // --- STEP 3c: VIGNETTE MF-DPM (3 PASANGAN V1-V3 x 3 KLASTER) ---
+  function renderVignetteMfdpmStep(step) {
+    const cls = getSelectedClass();
+    const pair = step.pair;
+    const clusters = getVignetteClusters(cls);
+
+    const cardsHtml = clusters
+      .map((dim) => {
+        const chosen = getVigMfdpmChoice(pair.id, dim.id);
+        const options = [
+          {
+            catY: 3,
+            pts: "3 – 0",
+            subDesktop: `${pair.leftName} jauh lebih berkontribusi`,
+            subMobile: "\u2190 Jauh lebih"
+          },
+          {
+            catY: 2,
+            pts: "2 – 1",
+            subDesktop: `${pair.leftName} sedikit lebih berkontribusi`,
+            subMobile: "\u2190 Sedikit lebih"
+          },
+          {
+            catY: 1,
+            pts: "1 – 2",
+            subDesktop: `${pair.rightName} sedikit lebih berkontribusi`,
+            subMobile: "Sedikit lebih \u2192"
+          },
+          {
+            catY: 0,
+            pts: "0 – 3",
+            subDesktop: `${pair.rightName} jauh lebih berkontribusi`,
+            subMobile: "Jauh lebih \u2192"
+          }
+        ];
+
+        const btnsHtml = options
+          .map((o) => {
+            const sel = chosen === o.catY;
+            return `
+              <button
+                type="button"
+                class="mfdpm-btn ${sel ? "selected" : ""}"
+                data-vmfdpm-pair="${escapeHtml(pair.id)}"
+                data-vmfdpm-dim="${escapeHtml(dim.id)}"
+                data-vmfdpm-cat="${o.catY}"
+                aria-pressed="${sel ? "true" : "false"}"
+              >
+                <span class="mfdpm-pts">${o.pts}</span>
+                <span class="mfdpm-sub mfdpm-sub-desktop">${escapeHtml(o.subDesktop)}</span>
+                <span class="mfdpm-sub mfdpm-sub-mobile">${escapeHtml(o.subMobile)}</span>
+              </button>
+            `;
+          })
+          .join("");
+
+        return `
+          <article class="mfdpm-card" id="vmfdpm-card-${escapeHtml(dim.id)}">
+            <div class="item-header">
+              <span class="item-code">${escapeHtml(dim.id)}</span>
+              <h3 class="item-title">${dim.title}</h3>
+            </div>
+            <div class="mfdpm-choices" role="group" aria-label="Pembagian 3 poin untuk ${escapeHtml(dim.plainTitle || dim.id)}">
+              ${btnsHtml}
+            </div>
+            <div class="item-error-msg hidden" id="vmfdpm-err-${escapeHtml(dim.id)}">
+              Pilih salah satu pembagian poin untuk ${escapeHtml(dim.id)}.
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
+
+    appRoot.innerHTML = `
+      <div class="mfdpm-sticky-vs">
+        <span class="vignette-badge">Tahap 1 — Perbandingan Profil Kasus ${step.indexInPhase} dari ${step.totalInPhase}</span>
+        <div class="mfdpm-vs-row">
+          <div class="mfdpm-side">
+            <span class="mfdpm-side-label">Sisi Kiri (${escapeHtml(pair.leftId)})</span>
+            <span class="mfdpm-side-name">${escapeHtml(pair.leftName)}</span>
+          </div>
+          <span class="mfdpm-vs-sep">VS</span>
+          <div class="mfdpm-side mfdpm-side-right">
+            <span class="mfdpm-side-label">Sisi Kanan (${escapeHtml(pair.rightId)})</span>
+            <span class="mfdpm-side-name">${escapeHtml(pair.rightName)}</span>
+          </div>
+        </div>
+      </div>
+
+      ${renderVignetteRefCardHtml(cls)}
+
+      <div class="alert alert-info" style="margin-bottom: 1rem;">
+        Bagikan tepat <strong>3 poin</strong> antara kedua tokoh kasus pada setiap klaster di bawah ini (tidak ada nilai seri, tanpa menilai diri sendiri).
+      </div>
+
+      ${cardsHtml}
+
+      <div id="step-alert" class="alert alert-danger hidden"></div>
+
+      <div class="actions-bar">
+        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${nextLabel}</button>
+      </div>
+    `;
+
+    bindVignetteRefToggle();
+
+    appRoot.querySelectorAll("[data-vmfdpm-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pairId = btn.dataset.vmfdpmPair;
+        const dimId = btn.dataset.vmfdpmDim;
+        const catY = Number(btn.dataset.vmfdpmCat);
+        setVigMfdpmChoice(pairId, dimId, catY);
+
+        const card = document.getElementById(`vmfdpm-card-${dimId}`);
+        if (card) {
+          card.classList.remove("item-invalid");
+          const err = document.getElementById(`vmfdpm-err-${dimId}`);
+          if (err) err.classList.add("hidden");
+          card.querySelectorAll("[data-vmfdpm-cat]").forEach((b) => {
+            const sel = Number(b.dataset.vmfdpmCat) === catY;
+            b.classList.toggle("selected", sel);
+            b.setAttribute("aria-pressed", sel ? "true" : "false");
+          });
+        }
+      });
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      goToStep(currentStepIndex - 1);
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      let firstMissingEl = null;
+      clusters.forEach((d) => {
+        const card = document.getElementById(`vmfdpm-card-${d.id}`);
+        const err = document.getElementById(`vmfdpm-err-${d.id}`);
+        const ok = getVigMfdpmChoice(pair.id, d.id) !== null;
+        if (card) card.classList.toggle("item-invalid", !ok);
+        if (err) err.classList.toggle("hidden", ok);
+        if (!ok && !firstMissingEl) firstMissingEl = card;
+      });
+
+      const alertEl = document.getElementById("step-alert");
+      if (firstMissingEl) {
+        alertEl.textContent = "Mohon pilih pembagian 3 poin untuk seluruh klaster sebelum melanjutkan.";
+        alertEl.classList.remove("hidden");
+        firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
+      goToStep(currentStepIndex + 1);
+    });
+  }
+
+  // --- STEP 3d: TRANSISI KE PENILAIAN KELOMPOK NYATA ---
+  function renderGroupIntroStep() {
+    const cls = getSelectedClass();
+    const peers = getPeerNames();
+    const csaOn = isCsaEnabled(cls) && getCsaMembers().length >= 2;
+    const mfdpmOn = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
+    const blockOrder = ensureBlockOrder(cls);
+    const scaleText = getGroupScaleText();
+
+    const activeBlocks = blockOrder.split("").filter((b) => {
+      if (b === "A") return true;
+      if (b === "B") return csaOn;
+      if (b === "C") return mfdpmOn;
+      return false;
+    });
+
+    const orderListHtml = activeBlocks
+      .map((blk) => `<li><strong>${getBlockLabel(blk)}</strong></li>`)
+      .join("");
+
+    appRoot.innerHTML = `
+      <section class="card">
+        <div class="course-badge">Tahap 1 (Profil Kasus) Selesai</div>
+        <h2>Masuk ke Tahap 2: Penilaian Kelompok Nyata</h2>
+        <p class="card-lead">
+          Terima kasih, Anda telah menyelesaikan seluruh penilaian untuk 3 profil kasus fiktif. Sekarang Anda akan menilai kinerja nyata anggota kelompok Anda selama satu semester.
+        </p>
+
+        <div class="alert alert-warning" style="margin-bottom: 1rem;">
+          <strong>Perbedaan Penting dari Bagian Sebelumnya:</strong><br />
+          Berbeda dengan bagian profil kasus sebelumnya (di mana Anda hanya menilai 3 tokoh fiktif), pada bagian <strong>Penilaian Kelompok Nyata</strong> ini <strong>Anda juga menilai kontribusi diri sendiri</strong> (<code>${escapeHtml(state.raterName)}</code>) di seluruh metode penilaian—baik pada rubrik &amp; bintang, distribusi poin kelompok, maupun perbandingan berpasangan.
+        </div>
+
+        <div class="context-box">
+          <strong>Kelompok:</strong> ${escapeHtml(state.groupId)}
+          ${scaleText ? `<br /><strong>${escapeHtml(getGroupDetailLabel(cls))}:</strong> ${escapeHtml(scaleText)}` : ""}
+          <br /><strong>Anggota yang Dinilai (termasuk Anda):</strong> ${escapeHtml(state.raterName)} <span class="self-badge">Anda</span>, ${peers.map(escapeHtml).join(", ")}
+        </div>
+
+        <div class="intro-block">
+          <h3 class="intro-heading">${svgIcon("route")}<span>Urutan Bagian yang Akan Anda Lalui:</span></h3>
+          <ol class="intro-list">
+            ${orderListHtml}
+          </ol>
+        </div>
+
+        <div class="actions-bar">
+          <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Kembali ke Profil Kasus</button>
+          <button type="button" id="btn-next" class="btn btn-primary">${getNextStepLabel(steps[currentStepIndex + 1])}</button>
+        </div>
+      </section>
+    `;
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      goToStep(currentStepIndex - 1);
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      goToStep(currentStepIndex + 1);
     });
   }
 
@@ -2248,10 +3079,7 @@
     });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
-      currentStepIndex -= 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex - 1);
     });
 
     document.getElementById("btn-next").addEventListener("click", () => {
@@ -2277,10 +3105,7 @@
         return;
       }
 
-      currentStepIndex += 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex + 1);
     });
   }
 
@@ -2289,10 +3114,9 @@
     const cls = getSelectedClass();
     const itemRange = getItemRangeText(cls);
     const projectLabel = getProjectLabel(cls);
-    const hasCsa = isCsaEnabled(cls) && getCsaMembers().length >= 2;
-    const hasMfdpm = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
     const scaleRaw = getGroupScaleText();
     const scaleText = scaleRaw ? ` (${scaleRaw})` : "";
+    const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
 
     const html = `
       <div class="target-banner">
@@ -2321,13 +3145,7 @@
 
       <div class="actions-bar">
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
-        <button type="button" id="btn-next" class="btn btn-primary">${
-          hasCsa
-            ? "Lanjut ke Distribusi Poin &rarr;"
-            : hasMfdpm
-            ? "Lanjut ke Perbandingan &rarr;"
-            : "Tinjau &amp; Kirim &rarr;"
-        }</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${nextLabel}</button>
       </div>
     `;
 
@@ -2353,10 +3171,7 @@
     });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
-      currentStepIndex -= 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex - 1);
     });
 
     document.getElementById("btn-next").addEventListener("click", () => {
@@ -2369,10 +3184,7 @@
         missingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      currentStepIndex += 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex + 1);
     });
   }
 
@@ -2528,6 +3340,9 @@
       .join("");
 
     const isLastMfdpm = step.indexInPhase === step.totalInPhase;
+    const nextLabel = isLastMfdpm
+      ? getNextStepLabel(steps[currentStepIndex + 1])
+      : "Lanjut ke Pasangan Berikutnya &rarr;";
 
     const html = `
       <div class="mfdpm-sticky-vs">
@@ -2556,9 +3371,7 @@
 
       <div class="actions-bar">
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
-        <button type="button" id="btn-next" class="btn btn-primary">${
-          isLastMfdpm ? "Tinjau &amp; Kirim &rarr;" : "Lanjut ke Pasangan Berikutnya &rarr;"
-        }</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${nextLabel}</button>
       </div>
     `;
 
@@ -2604,10 +3417,7 @@
     });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
-      currentStepIndex -= 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex - 1);
     });
 
     document.getElementById("btn-next").addEventListener("click", () => {
@@ -2639,10 +3449,7 @@
         return;
       }
 
-      currentStepIndex += 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex + 1);
     });
   }
 
@@ -2743,7 +3550,7 @@
       })
       .join("");
 
-    const hasMfdpm = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
+    const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
 
     const html = `
       <div class="target-banner">
@@ -2763,9 +3570,7 @@
 
       <div class="actions-bar">
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
-        <button type="button" id="btn-next" class="btn btn-primary">${
-          hasMfdpm ? "Lanjut ke Perbandingan &rarr;" : "Tinjau &amp; Kirim &rarr;"
-        }</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${nextLabel}</button>
       </div>
     `;
 
@@ -2824,10 +3629,7 @@
     });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
-      currentStepIndex -= 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex - 1);
     });
 
     document.getElementById("btn-next").addEventListener("click", () => {
@@ -2853,10 +3655,7 @@
         return;
       }
 
-      currentStepIndex += 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex + 1);
     });
   }
 
@@ -2873,8 +3672,26 @@
         if (!ok) allComplete = false;
         rows.push({
           idx,
-          jenis: "Profil Kasus",
+          jenis: "Profil Kasus (Rubrik)",
           nama: `${s.vignette.id} — ${s.vignette.name}`,
+          ok
+        });
+      } else if (s.type === "vignette_csa") {
+        const ok = isVigCsaAllComplete(cls);
+        if (!ok) allComplete = false;
+        rows.push({
+          idx,
+          jenis: "Profil Kasus (Distribusi Poin)",
+          nama: `Pembagian ${getVigCsaTotalPoints(cls)} Poin (K1–K${getVignetteClusters(cls).length})`,
+          ok
+        });
+      } else if (s.type === "vignette_mfdpm") {
+        const ok = isVigMfdpmPairComplete(s.pairId, cls);
+        if (!ok) allComplete = false;
+        rows.push({
+          idx,
+          jenis: "Profil Kasus (Perbandingan)",
+          nama: `${s.pair.leftName} vs. ${s.pair.rightName}`,
           ok
         });
       } else if (s.type === "peer") {
@@ -3004,6 +3821,18 @@
           </span>
         </label>
 
+        <label class="commitment-box" for="chk-research-consent" style="margin-top: 0.75rem; background: var(--bg-subtle, #f8fafc);">
+          <input
+            type="checkbox"
+            id="chk-research-consent"
+            ${state.researchConsent ? "checked" : ""}
+            ${isSubmitting ? "disabled" : ""}
+          />
+          <span>
+            <strong>Persetujuan Etik Riset (opsional):</strong> Saya menyetujui data respons saya yang telah <strong>dianonimkan</strong> digunakan untuk kepentingan penelitian psikometrika dan pengembangan instrumen penilaian sejawat. Pilihan ini bersifat sukarela dan tidak memengaruhi nilai mata kuliah.
+          </span>
+        </label>
+
         <div class="form-group" style="margin-top: 1rem;">
           <label for="input-course-feedback">
             Komentar atau masukan <span style="font-weight:400; color: var(--text-muted);">(opsional)</span>
@@ -3078,6 +3907,14 @@
       );
     });
 
+    const chkResearch = document.getElementById("chk-research-consent");
+    if (chkResearch) {
+      chkResearch.addEventListener("change", (e) => {
+        state.researchConsent = e.target.checked;
+        saveDraft();
+      });
+    }
+
     const taFeedback = document.getElementById("input-course-feedback");
     if (taFeedback) {
       taFeedback.addEventListener("input", (e) => {
@@ -3106,10 +3943,7 @@
 
     document.getElementById("btn-prev").addEventListener("click", () => {
       if (isSubmitting) return;
-      currentStepIndex -= 1;
-      saveDraft();
-      render();
-      scrollToTop();
+      goToStep(currentStepIndex - 1);
     });
 
     btnSubmit.addEventListener("click", handleSubmit);
@@ -3117,6 +3951,7 @@
 
   // --- BUILD PAYLOAD FOR APPS SCRIPT ---
   function buildSubmissionPayload() {
+    flushPhaseTimer();
     const cls = getSelectedClass();
     const items = getClassItems(cls);
     const vignettes = getClassVignettes(cls);
@@ -3127,6 +3962,15 @@
       0,
       Math.round((new Date(submittedAt).getTime() - new Date(startedAt).getTime()) / 1000)
     );
+    const pd = state.phaseDurationsMs || createEmptyPhaseDurations();
+    const durasiFase = {
+      vig_bars: Math.round((Number(pd.vig_bars) || 0) / 1000),
+      vig_csa: Math.round((Number(pd.vig_csa) || 0) / 1000),
+      vig_mfdpm: Math.round((Number(pd.vig_mfdpm) || 0) / 1000),
+      kel_bars: Math.round((Number(pd.kel_bars) || 0) / 1000),
+      kel_csa: Math.round((Number(pd.kel_csa) || 0) / 1000),
+      kel_mfdpm: Math.round((Number(pd.kel_mfdpm) || 0) / 1000)
+    };
     const rows = [];
 
     const buildScoreFields = (targetId) => {
@@ -3217,8 +4061,31 @@
       )
     );
 
-    // 4. MF-DPM Pairwise 3-point allocations
+    // 4. MF-DPM Pairwise 3-point allocations (Vignette + Kelompok Nyata)
     const mfdpmRows = [];
+    if (isMfdpmEnabled(cls) && Array.isArray(state.vignetteMfdpmPairs)) {
+      const vigClusters = getVignetteClusters(cls);
+      state.vignetteMfdpmPairs.forEach((pair) => {
+        vigClusters.forEach((dim) => {
+          const catY = getVigMfdpmChoice(pair.id, dim.id);
+          if (catY === null) return;
+          const decoded = decodeMfdpmCategory(catY);
+          mfdpmRows.push({
+            kelompok: "Vignette",
+            penilai: state.raterName,
+            dimensi: dim.id,
+            target_kiri: pair.leftId,
+            target_kanan: pair.rightId,
+            posisi_self: "Bukan",
+            poin_kiri: decoded.poin_kiri,
+            poin_kanan: decoded.poin_kanan,
+            kategori_y: decoded.kategori_y,
+            proses1_x: decoded.proses1_x,
+            proses2_z: decoded.proses2_z
+          });
+        });
+      });
+    }
     if (isMfdpmEnabled(cls) && Array.isArray(state.mfdpmPairs)) {
       const dims = getMfdpmDimensions(cls);
       state.mfdpmPairs.forEach((pair) => {
@@ -3243,12 +4110,31 @@
       });
     }
 
-    // 5. CSA (Constant-Sum Allocation 10*Mg per item)
+    // 5. CSA (Vignette 30 poin per klaster + Kelompok Nyata 10*Mg per tahap)
     const csaRows = [];
     if (isCsaEnabled(cls)) {
+      const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
+      const vigClusters = getVignetteClusters(cls);
+      const vigTotalPts = getVigCsaTotalPoints(cls);
+      vigClusters.forEach((cl) => {
+        vignettes.forEach((v) => {
+          const val = getVigCsaValue(cl.id, v.id);
+          if (val === null) return;
+          csaRows.push({
+            kelompok: "Vignette",
+            penilai: state.raterName,
+            butir: cl.id,
+            yang_dinilai: v.id,
+            is_self: "Tidak",
+            poin: val,
+            total_poin_kel: vigTotalPts,
+            rasio_iwf: Number((val / perMember).toFixed(3))
+          });
+        });
+      });
+
       const members = getCsaMembers();
       const totalPts = getCsaTotalPoints(cls);
-      const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
       items.forEach((item) => {
         members.forEach((m) => {
           const v = getCsaValue(item.id, m);
@@ -3290,6 +4176,9 @@
       startedAt: startedAt,
       clientTimestamp: submittedAt,
       durasiDetik: durasiDetik,
+      durasiFase: durasiFase,
+      urutanBlok: ensureBlockOrder(cls),
+      izinRiset: state.researchConsent ? "Ya" : "Tidak",
       rows: rows,
       diagnostics: diagnostics,
       mfdpm: mfdpmRows,
