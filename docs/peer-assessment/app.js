@@ -871,7 +871,7 @@
     if (nextStep.type === "review") return "Tinjau &amp; Kirim &rarr;";
     if (nextStep.type === "vignette_csa") return "Lanjut ke Distribusi Poin Kasus &rarr;";
     if (nextStep.type === "vignette_mfdpm") return "Lanjut ke Perbandingan Kasus &rarr;";
-    if (nextStep.type === "group_intro") return "Lanjut ke Penilaian Kelompok Nyata &rarr;";
+    if (nextStep.type === "group_intro") return "Lanjut ke Penilaian Anggota Kelompok Anda &rarr;";
     if (nextStep.type === "peer") return "Lanjut ke Rubrik Rekan &rarr;";
     if (nextStep.type === "self") return "Lanjut ke Penilaian Diri Sendiri &rarr;";
     if (nextStep.type === "csa") return "Lanjut ke Distribusi Poin Kelompok &rarr;";
@@ -1045,7 +1045,7 @@
     list.push({
       type: "group_intro",
       phase: "group_intro",
-      label: "Transisi: Penilaian Kelompok Nyata"
+      label: "Transisi: Penilaian Anggota Kelompok Anda"
     });
 
     // 3. Fase Kelompok Nyata (3 blok counterbalanced: A = BARS+Bintang+Self, B = CSA, C = MF-DPM)
@@ -1389,9 +1389,9 @@
         <h2>1. Pilih Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
           ${
-            liveAuth
+            !cls || liveAuth
               ? "Pilih mata kuliah dan kelas, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
-              : "Silakan pilih mata kuliah dan kelas, masukkan kode akses dari dosen, lalu pilih kelompok dan nama Anda untuk menguji formulir penilaian."
+              : "Mode Pratinjau Lokal: Pilih mata kuliah dan kelas, masukkan kode akses dari dosen, lalu pilih kelompok dan nama contoh untuk melihat pratinjau alur formulir."
           }
         </p>
 
@@ -1936,10 +1936,10 @@
           return `<li><strong>Rubrik Perilaku &amp; Penilaian Umum</strong> — menilai <strong>${peers.length} rekan sekelompok</strong> (${peers.map(escapeHtml).join(", ")}) dan <strong>diri sendiri</strong> (${escapeHtml(state.raterName)}) pada <code>${escapeHtml(itemRange)}</code> + 4 aspek bintang (<code>0–5</code>)${askTesis ? " + pertanyaan singkat alat ukur tesis" : ""}.</li>`;
         }
         if (blk === "B" && csaOn) {
-          return `<li><strong>Distribusi Poin Kelompok (${csaTotalPts} Poin per Tahap)</strong> — membagikan tepat <strong>${csaTotalPts} poin</strong> kepada seluruh anggota kelompok (<strong>termasuk diri sendiri</strong>) pada setiap tahap <code>${escapeHtml(itemRange)}</code> tanpa pembagian sama rata.</li>`;
+          return `<li><strong>Distribusi Poin Kelompok (${csaTotalPts} Poin per Tahap)</strong> — membagikan total <strong>${csaTotalPts} poin</strong> kepada seluruh anggota kelompok (<strong>termasuk diri sendiri</strong>) pada setiap tahap <code>${escapeHtml(itemRange)}</code> tanpa pembagian sama rata.</li>`;
         }
         if (blk === "C" && mfdpmCount > 0) {
-          return `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagikan tepat 3 poin secara berpasangan (tanpa seri, <strong>termasuk diri sendiri</strong>).</li>`;
+          return `<li><strong>Perbandingan Berpasangan (${mfdpmCount} Pasangan Anggota)</strong> — membagi 3 poin secara berpasangan (tanpa seri, <strong>termasuk diri sendiri</strong>).</li>`;
         }
         return "";
       })
@@ -1956,9 +1956,9 @@
         </div>
 
         <div class="intro-block">
-          <h3 class="intro-heading">${svgIcon("info")}<span>Apa itu <em>Peer Assessment</em> dalam proyek ini?</span></h3>
+          <h3 class="intro-heading">${svgIcon("info")}<span>Tujuan <em>Peer Assessment</em> dalam Mata Kuliah Ini</span></h3>
           <p>
-            <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang ${escapeHtml(projectLabel)} selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja nyata di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
+            <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang ${escapeHtml(projectLabel)} selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
           </p>
         </div>
 
@@ -1971,7 +1971,7 @@
             ${itemsSummaryHtml}
           </div>
           <p>
-            Setiap butir menggunakan skala perilaku <strong><code>0</code> hingga <code>3</code></strong> (<em>Tidak berkontribusi</em>, <em>Kontribusi terbatas</em>, <em>Kontribusi sesuai porsi</em>, hingga <em>Kontribusi melampaui porsi</em>). Deskripsi pada tiap pilihan adalah <strong>contoh perilaku</strong> untuk membantu Anda menentukan level yang paling sesuai.
+            Setiap butir menggunakan skala perilaku <strong><code>0</code> hingga <code>3</code></strong> (<em>Tidak berkontribusi</em>, <em>Kontribusi terbatas</em>, <em>Kontribusi sesuai porsi</em>, hingga <em>Kontribusi melampaui porsi</em>). Deskripsi pada tiap pilihan adalah <strong>contoh perilaku</strong> untuk membantu Anda menentukan kategori skor yang paling sesuai.
           </p>
           <p>
             Selain itu, pada penilaian rekan sekelompok tersedia <strong>kolom catatan opsional</strong> di setiap butir jika ada hal khusus yang ingin disampaikan, serta <strong>penilaian secara umum (rentang <code>0–5</code> bintang untuk 4 aspek)</strong> di akhir setiap profil/orang yang dinilai.
@@ -1980,21 +1980,21 @@
 
         <div class="intro-block">
           <h3 class="intro-heading">${svgIcon("route")}<span>Alur Pengisian dalam 2 Tahap Besar (${totalParts} Bagian)</span></h3>
-          <p style="margin-bottom: 0.45rem;"><strong>Tahap 1 — Penilaian ${vignettes.length} Profil Kasus Fiktif (Sekaligus Latihan Operasional):</strong></p>
+          <p style="margin-bottom: 0.45rem;"><strong>Tahap 1 — Penilaian ${vignettes.length} Profil Kasus Fiktif (Sekaligus Pembiasaan Cara Pengisian):</strong></p>
           <ol class="intro-list" style="margin-bottom: 0.75rem;">
             <li><strong>Rubrik &amp; Bintang Profil Kasus</strong> — menilai ${vignettes.length} tokoh fiktif (${vignetteNames}) dengan rubrik <code>${escapeHtml(itemRange)}</code> dan 4 aspek bintang (<code>0–5</code>).</li>
             ${
               vigCsaOn
-                ? `<li><strong>Distribusi Poin Profil Kasus (${vigCsaTotalPts} Poin per Klaster)</strong> — membagikan tepat <strong>${vigCsaTotalPts} poin</strong> di antara ${vignetteNames} pada ${vigClusters.length} klaster proyek (tanpa sama rata).</li>`
+                ? `<li><strong>Distribusi Poin Profil Kasus (${vigCsaTotalPts} Poin per Klaster)</strong> — membagikan total <strong>${vigCsaTotalPts} poin</strong> di antara ${vignetteNames} pada ${vigClusters.length} klaster proyek (tanpa sama rata).</li>`
                 : ""
             }
             ${
               vigMfdpmCount > 0
-                ? `<li><strong>Perbandingan Berpasangan Profil Kasus (${vigMfdpmCount} Pasangan)</strong> — membagikan tepat 3 poin tanpa seri antarpasangan tokoh kasus pada ${vigClusters.length} klaster.</li>`
+                ? `<li><strong>Perbandingan Berpasangan Profil Kasus (${vigMfdpmCount} Pasangan)</strong> — membagi 3 poin tanpa seri antarpasangan tokoh kasus pada ${vigClusters.length} klaster.</li>`
                 : ""
             }
           </ol>
-          <p style="margin-bottom: 0.45rem;"><strong>Tahap 2 — Penilaian Kelompok Nyata (Anda Juga Menilai Diri Sendiri):</strong></p>
+          <p style="margin-bottom: 0.45rem;"><strong>Tahap 2 — Penilaian Anggota Kelompok Anda (Termasuk Diri Sendiri):</strong></p>
           <ol class="intro-list">
             ${groupBlockBullets}
             <li><strong>Meninjau &amp; Mengirimkan Penilaian</strong> setelah memastikan seluruh bagian lengkap.</li>
@@ -2004,7 +2004,7 @@
         <div class="intro-block">
           <h3 class="intro-heading">${svgIcon("users")}<span>Mengapa Ada ${vignettes.length} Kasus Tokoh Fiktif di Awal?</span></h3>
           <p>
-            Sebelum menilai kelompok Anda sendiri, seluruh mahasiswa di kelas akan menilai <strong>${vignettes.length} tokoh fiktif yang sama (${vignetteNames})</strong> dengan seluruh format penilaian (rubrik, distribusi poin, dan perbandingan berpasangan)—<strong>tanpa menilai diri sendiri</strong>. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong> sekaligus sebagai <strong>latihan operasional</strong> agar Anda terbiasa dengan cara pengisian sebelum menilai rekan nyata. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka.
+            Sebelum menilai kelompok Anda sendiri, seluruh mahasiswa di kelas akan menilai <strong>${vignettes.length} tokoh fiktif yang sama (${vignetteNames})</strong> dengan seluruh format penilaian (rubrik, distribusi poin, dan perbandingan berpasangan)—<strong>tanpa menilai diri sendiri</strong>. Bagian ini berfungsi untuk <strong>menyamakan standar penilaian antar-mahasiswa dan antar-kelompok</strong> sekaligus agar Anda terbiasa dengan cara pengisian sebelum menilai rekan sekelompok Anda di mata kuliah ini. Tidak ada jawaban "hafalan"—nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka.
           </p>
         </div>
 
@@ -2160,7 +2160,7 @@
                 id="note-input-${escapeHtml(item.id)}"
                 data-note-target="${escapeHtml(targetId)}"
                 data-note-item="${escapeHtml(item.id)}"
-                placeholder="Tuliskan catatan tambahan (opsional). Misalnya jika ada hal khusus yang ingin disampaikan, atau jika ada hal yang tidak tertangkap oleh rubrik pada butir ini terkait teman Anda selama mengerjakan proyek kelompok."
+                placeholder="Tuliskan catatan tambahan (opsional). Misalnya jika ada hal khusus yang ingin disampaikan, atau jika ada hal yang tidak tertangkap oleh rubrik pada butir ini terkait rekan Anda selama mengerjakan proyek kelompok."
               >${escapeHtml(noteVal)}</textarea>
             </div>
           </div>
@@ -2626,7 +2626,7 @@
 
     appRoot.innerHTML = `
       <div class="target-banner">
-        <div class="target-kicker">Tahap 1 — Profil Kasus Fiktif (Latihan Operasional)</div>
+        <div class="target-kicker">Tahap 1 — Profil Kasus Fiktif</div>
         <h2>Distribusi Poin Profil Kasus (${totalPts} Poin per Klaster)</h2>
         <p class="target-sub">${vignettes.map((v) => escapeHtml(v.name)).join(", ")} &bull; Tanpa menilai diri sendiri &bull; Rata-rata acuan: ${perMember} poin/tokoh</p>
       </div>
@@ -2634,7 +2634,7 @@
       ${renderVignetteRefCardHtml(cls)}
 
       <div class="alert alert-info" style="margin-bottom: 1rem;">
-        Bagikan tepat <strong>${totalPts} poin</strong> di antara ketiga tokoh kasus (<strong>tanpa menyertakan Anda sendiri</strong>) pada setiap klaster proyek di bawah ini.
+        Bagikan total <strong>${totalPts} poin</strong> di antara ketiga tokoh kasus (<strong>tanpa menyertakan Anda sendiri</strong>) pada setiap klaster proyek di bawah ini.
         Angka <strong>0</strong> diperbolehkan, namun <strong>tidak boleh membagi sama rata</strong> (misalnya ${perMember}–${perMember}–${perMember}).
       </div>
 
@@ -2722,7 +2722,7 @@
 
       const alertEl = document.getElementById("step-alert");
       if (firstMissingEl) {
-        alertEl.textContent = `Mohon pastikan setiap klaster berjumlah tepat ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`;
+        alertEl.textContent = `Mohon pastikan setiap klaster berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`;
         alertEl.classList.remove("hidden");
         firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -2826,7 +2826,7 @@
       ${renderVignetteRefCardHtml(cls)}
 
       <div class="alert alert-info" style="margin-bottom: 1rem;">
-        Bagikan tepat <strong>3 poin</strong> antara kedua tokoh kasus pada setiap klaster di bawah ini (tidak ada nilai seri, tanpa menilai diri sendiri).
+        Bagikan <strong>3 poin</strong> antara kedua tokoh kasus pada setiap klaster di bawah ini (tidak ada nilai seri, tanpa menilai diri sendiri).
       </div>
 
       ${cardsHtml}
@@ -2912,14 +2912,14 @@
     appRoot.innerHTML = `
       <section class="card">
         <div class="course-badge">Tahap 1 (Profil Kasus) Selesai</div>
-        <h2>Masuk ke Tahap 2: Penilaian Kelompok Nyata</h2>
+        <h2>Masuk ke Tahap 2: Penilaian Anggota Kelompok Anda</h2>
         <p class="card-lead">
-          Terima kasih, Anda telah menyelesaikan seluruh penilaian untuk 3 profil kasus fiktif. Sekarang Anda akan menilai kinerja nyata anggota kelompok Anda selama satu semester.
+          Terima kasih, Anda telah menyelesaikan seluruh penilaian untuk 3 profil kasus fiktif. Sekarang Anda akan menilai kontribusi anggota kelompok Anda selama satu semester.
         </p>
 
         <div class="alert alert-warning" style="margin-bottom: 1rem;">
           <strong>Perbedaan Penting dari Bagian Sebelumnya:</strong><br />
-          Berbeda dengan bagian profil kasus sebelumnya (di mana Anda hanya menilai 3 tokoh fiktif), pada bagian <strong>Penilaian Kelompok Nyata</strong> ini <strong>Anda juga menilai kontribusi diri sendiri</strong> (<code>${escapeHtml(state.raterName)}</code>) di seluruh metode penilaian—baik pada rubrik &amp; bintang, distribusi poin kelompok, maupun perbandingan berpasangan.
+          Berbeda dengan tahap profil kasus sebelumnya yang hanya menilai 3 tokoh fiktif, pada tahap <strong>Penilaian Anggota Kelompok Anda</strong> ini <strong>Anda juga menilai kontribusi diri sendiri</strong> (<code>${escapeHtml(state.raterName)}</code>) di seluruh metode penilaian—baik pada rubrik &amp; bintang, distribusi poin kelompok, maupun perbandingan berpasangan.
         </div>
 
         <div class="context-box">
@@ -3361,7 +3361,7 @@
       </div>
 
       <div class="alert alert-info" style="margin-bottom: 1rem;">
-        Bagikan tepat <strong>3 poin</strong> antara kedua anggota untuk setiap tahap proyek di bawah ini (tidak ada nilai seri).
+        Bagikan <strong>3 poin</strong> antara kedua anggota untuk setiap tahap proyek di bawah ini (tidak ada nilai seri).
         Jika kontribusi keduanya terasa sangat berdekatan, pilih pembagian tipis <strong>2–1</strong> atau <strong>1–2</strong> pada anggota yang sedikit lebih besar kontribusinya di tahap tersebut.
       </div>
 
@@ -3560,8 +3560,8 @@
       </div>
 
       <div class="alert alert-info" style="margin-bottom: 1rem;">
-        Bagikan tepat <strong>${totalPts} poin</strong> kepada seluruh anggota kelompok (termasuk <strong>Anda sendiri</strong>) pada setiap tahap proyek di bawah ini.
-        Angka <strong>0</strong> diperbolehkan jika anggota tidak berkontribusi di tahap tersebut, namun <strong>tidak boleh membagi sama rata persis</strong> (misalnya semua anggota diberi ${perMember}).
+        Bagikan total <strong>${totalPts} poin</strong> kepada seluruh anggota kelompok (termasuk <strong>Anda sendiri</strong>) pada setiap tahap proyek di bawah ini.
+        Angka <strong>0</strong> diperbolehkan jika anggota tidak berkontribusi di tahap tersebut, namun <strong>tidak boleh membagi sama rata</strong> (misalnya semua anggota diberi ${perMember}).
       </div>
 
       ${cardsHtml}
@@ -3649,7 +3649,7 @@
       const alertEl = document.getElementById("step-alert");
       if (firstMissingEl) {
         alertEl.textContent =
-          `Mohon pastikan setiap tahap proyek berjumlah tepat ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`;
+          `Mohon pastikan setiap tahap proyek berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`;
         alertEl.classList.remove("hidden");
         firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -3821,7 +3821,7 @@
           </span>
         </label>
 
-        <label class="commitment-box" for="chk-research-consent" style="margin-top: 0.75rem; background: var(--bg-subtle, #f8fafc);">
+        <label class="commitment-box" for="chk-research-consent" style="margin-top: 0.75rem; background: var(--surface-muted);">
           <input
             type="checkbox"
             id="chk-research-consent"
