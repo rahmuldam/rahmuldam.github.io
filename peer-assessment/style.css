@@ -1970,6 +1970,396 @@ textarea {
   padding-top: 0.15rem;
 }
 
+/* Sequence Chips (Transition Page) */
+.seq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.seq-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.seq-chip-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.seq-arrow {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+/* BARS Auto-Collapse Focus */
+.bars-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.item-card.collapsed {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+}
+
+.item-card.collapsed:hover {
+  border-color: var(--accent-border);
+}
+
+.item-card.collapsed .item-header,
+.item-card.collapsed .options-grid,
+.item-card.collapsed .item-error-msg,
+.item-card.collapsed .item-note-section {
+  display: none;
+}
+
+.item-collapsed-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.item-card.collapsed .item-collapsed-bar {
+  display: flex;
+}
+
+.item-collapsed-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.item-collapsed-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.item-collapsed-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-collapsed-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.item-collapsed-score {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* CSA Interactive Stage Stepper, Sliders, & +Sisa */
+.csa-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.65rem;
+}
+
+.csa-stage-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.csa-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.csa-stage-pill.done {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+
+.csa-stage-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.csa-member-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1 1 240px;
+  justify-content: flex-end;
+}
+
+.csa-slider {
+  flex: 1 1 110px;
+  max-width: 190px;
+  height: 6px;
+  cursor: pointer;
+  accent-color: var(--member-color, var(--accent));
+}
+
+.csa-pour-btn {
+  padding: 0.22rem 0.52rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.csa-pour-btn:hover {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.csa-stage-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+/* MF-DPM Animated Stacked Card Deck (inspired by ToleMetri TD-3 triage deck) */
+.deck-wrapper {
+  margin-bottom: 1rem;
+}
+
+.deck-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.deck-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+}
+
+.deck-dot-btn {
+  padding: 0.22rem 0.52rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.deck-dot-btn.answered {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+
+.deck-dot-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.deck-stage {
+  position: relative;
+  padding-bottom: 16px;
+}
+
+.deck-ghost {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  height: 28px;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.deck-ghost-2 {
+  left: 20px;
+  right: 20px;
+  bottom: 0;
+  opacity: 0.7;
+}
+
+.deck-card {
+  position: relative;
+  z-index: 2;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.25rem 1.15rem;
+  box-shadow: var(--shadow);
+}
+
+.deck-card.anim-pop {
+  animation: deckPopIn 180ms ease-out;
+}
+
+.deck-card.anim-slide-left {
+  animation: deckSlideLeft 180ms ease-in forwards;
+}
+
+.deck-card.anim-slide-right {
+  animation: deckSlideRight 180ms ease-in forwards;
+}
+
+@keyframes deckPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes deckSlideLeft {
+  to {
+    opacity: 0;
+    transform: translateX(-28px) rotate(-1.5deg);
+  }
+}
+
+@keyframes deckSlideRight {
+  to {
+    opacity: 0;
+    transform: translateX(28px) rotate(1.5deg);
+  }
+}
+
+.deck-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.deck-counter {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.deck-done-card {
+  background: var(--surface);
+  border: 1.5px solid var(--success-border);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.deck-done-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+
+.deck-done-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.48rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.deck-done-row:hover {
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-card.anim-pop,
+  .deck-card.anim-slide-left,
+  .deck-card.anim-slide-right {
+    animation: none;
+  }
+}
+
 /* Responsive */
 @media (max-width: 600px) {
   .site-header h1 {
@@ -2073,5 +2463,23 @@ textarea {
     bottom: 0.75rem;
     font-size: 0.75rem;
     padding: 0.38rem 0.72rem;
+  }
+
+  .csa-member-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+  }
+
+  .csa-member-controls {
+    justify-content: space-between;
+  }
+
+  .csa-slider {
+    max-width: none;
+  }
+
+  .deck-done-grid {
+    grid-template-columns: 1fr;
   }
 }
