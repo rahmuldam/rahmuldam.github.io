@@ -58,6 +58,7 @@
     function applyAccent(idx) {
       const pal = palettes[idx] || palettes[0];
       root.style.setProperty("--accent-color", pal.color);
+      root.setAttribute("data-rahmuldam-accent", pal.name);
       try {
         localStorage.setItem(accentKey, String(idx));
       } catch (_) {}
@@ -81,6 +82,9 @@
       accentBtn.addEventListener("click", () => {
         accentIdx = (accentIdx + 1) % palettes.length;
         applyAccent(accentIdx);
+        if (typeof render === "function" && typeof appRoot !== "undefined" && appRoot) {
+          render();
+        }
       });
     }
     const themeBtn = document.getElementById("rahmuldam-theme-toggle");
@@ -125,6 +129,43 @@
     "#06b6d4"
   ];
 
+  const MEMBER_COLOR_POOL = [
+    { group: "teal", color: "#10b981" },
+    { group: "jingga", color: "#f59e0b" },
+    { group: "rose", color: "#e11d48" },
+    { group: "biru", color: "#3b82f6" },
+    { group: "ungu", color: "#8b5cf6" },
+    { group: "cyan", color: "#0891b2" },
+    { group: "pink", color: "#db2777" }
+  ];
+
+  function getSelfColor() {
+    return "var(--accent-color)";
+  }
+
+  function getPeerColor(peerName) {
+    const peers = getPeerNames();
+    const idx = Math.max(0, peers.indexOf(peerName));
+    const activeAccent = document.documentElement.getAttribute("data-rahmuldam-accent") || "biru";
+    const filtered = MEMBER_COLOR_POOL.filter((item) => item.group !== activeAccent);
+    const pool = filtered.length > 0 ? filtered : MEMBER_COLOR_POOL;
+    return pool[idx % pool.length].color;
+  }
+
+  function getMemberColor(name) {
+    if (name && state.raterName && name === state.raterName) {
+      return getSelfColor();
+    }
+    return getPeerColor(name);
+  }
+
+  function getVignetteColor(vigId, cls) {
+    const vignettes = getClassVignettes(cls);
+    const idx = Math.max(0, vignettes.findIndex((v) => v.id === vigId));
+    const colors = ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6"];
+    return colors[idx % colors.length];
+  }
+
   function createEmptyPhaseDurations() {
     return {
       vig_bars: 0,
@@ -150,6 +191,7 @@
       peerNames: [],
       startedAt: "",
       blockOrder: "",
+      maxUnlockedStepIndex: 0,
       commitmentChecked: false,
       researchConsent: "",
       courseFeedback: "",
@@ -886,6 +928,7 @@
   function goToStep(idx) {
     flushPhaseTimer();
     currentStepIndex = Math.max(0, Math.min(idx, steps.length - 1));
+    state.maxUnlockedStepIndex = Math.max(Number(state.maxUnlockedStepIndex) || 0, currentStepIndex);
     saveDraft();
     render();
     scrollToTop();
@@ -1177,6 +1220,10 @@
         Math.max(0, Number(parsed.currentStepIndex) || 0),
         steps.length - 1
       );
+      state.maxUnlockedStepIndex = Math.max(
+        Number(parsed.state.maxUnlockedStepIndex) || 0,
+        currentStepIndex
+      );
       if (!state.accessVerified || !state.groupId || !state.raterName) {
         currentStepIndex = 0;
       }
@@ -1322,20 +1369,32 @@
     if (currentPhase === "group_intro") {
       currentPhase = `block_${blockOrder[0] || "A"}`;
     }
+    const maxUnlocked = Math.max(Number(state.maxUnlockedStepIndex) || 0, currentStepIndex);
     const activePhaseIdx = pillDefs.findIndex((p) => p.phase === currentPhase);
     phasePills.innerHTML = pillDefs
       .map((p, idx) => {
+        const targetStepIdx = steps.findIndex((s) => s.phase === p.phase);
+        const isUnlocked = targetStepIdx !== -1 && targetStepIdx <= maxUnlocked;
         let clsName = "stepper-node";
         let dotContent = String(idx + 1);
         if (idx === activePhaseIdx) {
           clsName += " active";
-        } else if (idx < activePhaseIdx) {
+        } else if (idx < activePhaseIdx || isUnlocked) {
           clsName += " done";
           dotContent = "&#10003;";
         }
-        return `<li data-phase="${p.phase}" class="${clsName}"><span class="step-dot">${dotContent}</span><span class="step-label">${escapeHtml(p.label)}</span></li>`;
+        if (isUnlocked && idx !== activePhaseIdx) {
+          return `<li data-phase="${p.phase}" class="${clsName} is-clickable"><button type="button" class="stepper-btn" data-jump-step="${targetStepIdx}" title="Pindah ke ${escapeHtml(p.label)}"><span class="step-dot">${dotContent}</span><span class="step-label">${escapeHtml(p.label)}</span></button></li>`;
+        }
+        return `<li data-phase="${p.phase}" class="${clsName}"><div class="stepper-btn"><span class="step-dot">${dotContent}</span><span class="step-label">${escapeHtml(p.label)}</span></div></li>`;
       })
       .join("");
+
+    phasePills.querySelectorAll("[data-jump-step]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        goToStep(Number(btn.dataset.jumpStep));
+      });
+    });
   }
 
   function scrollToTop() {
@@ -1911,10 +1970,7 @@
     if (btnToIntro) {
       btnToIntro.addEventListener("click", () => {
         if (!canProceed) return;
-        currentStepIndex = 1;
-        saveDraft();
-        render();
-        scrollToTop();
+        goToStep(1);
       });
     }
   }
@@ -2738,11 +2794,14 @@
           : ""
       }
 
-      <div class="vignette-sticky" id="vignette-sticky">
+      <div class="vignette-sticky" id="vignette-sticky" style="border-left-color: ${escapeHtml(getVignetteColor(v.id, cls))}; --member-color: ${escapeHtml(getVignetteColor(v.id, cls))};">
         <div class="vignette-sticky-header">
-          <div>
-            <span class="vignette-badge">Fiktif &middot; Rubrik &amp; Bintang (${step.indexInPhase}/${step.totalInPhase})</span>
-            <h2 class="vignette-sticky-title">${escapeHtml(v.name)}</h2>
+          <div class="target-banner-inner">
+            <div class="target-avatar target-avatar-member" aria-hidden="true">${escapeHtml(getInitials(v.name))}</div>
+            <div>
+              <span class="vignette-badge">Fiktif &middot; Rubrik &amp; Bintang (${step.indexInPhase}/${step.totalInPhase})</span>
+              <h2 class="vignette-sticky-title">${escapeHtml(v.name)}</h2>
+            </div>
           </div>
           <button type="button" id="btn-toggle-story" class="btn-toggle-story" aria-expanded="${!storyCollapsed}">
             ${storyCollapsed ? "Tampilkan Cerita" : "Sembunyikan Cerita"}
@@ -2945,7 +3004,7 @@
           .map((t, tIdx) => {
             const val = getVal(st.id, t.id);
             const numVal = val !== null ? val : 0;
-            const dotColor = CSA_PALETTE[tIdx % CSA_PALETTE.length];
+            const dotColor = t.color || CSA_PALETTE[tIdx % CSA_PALETTE.length];
             const showPour = ev.remaining > 0;
             return `
               <div class="csa-member-row" style="--member-color:${dotColor};">
@@ -3009,7 +3068,7 @@
           .map((t, tIdx) => {
             const val = getVal(st.id, t.id) || 0;
             const pct = totalPts > 0 ? Math.min(100, (val / totalPts) * 100) : 0;
-            const segColor = CSA_PALETTE[tIdx % CSA_PALETTE.length];
+            const segColor = t.color || CSA_PALETTE[tIdx % CSA_PALETTE.length];
             return `<div class="csa-dist-seg" data-csa-seg="${escapeHtml(st.id)}:${escapeHtml(t.id)}" style="width:${pct.toFixed(1)}%;background:${segColor};" title="${escapeHtml(t.label)}: ${val}"></div>`;
           })
           .join("");
@@ -3273,7 +3332,12 @@
 
     renderCsaBoard({
       stages: clusters,
-      targets: vignettes.map((v) => ({ id: v.id, label: `${v.id} — ${v.name}`, isSelf: false })),
+      targets: vignettes.map((v) => ({
+        id: v.id,
+        label: `${v.id} — ${v.name}`,
+        isSelf: false,
+        color: getVignetteColor(v.id, cls)
+      })),
       totalPts,
       perMember,
       getVal: getVigCsaValue,
@@ -3304,12 +3368,17 @@
       cards,
       shortLeft,
       shortRight,
+      leftColor,
+      rightColor,
       vsCardHtml,
       refHtml,
       infoHtml,
       nextLabel,
       onBindExtra
     } = cfg;
+
+    const lCol = leftColor || "#3b82f6";
+    const rCol = rightColor || "#10b981";
 
     if (!deckState[deckKey]) {
       const firstUnanswered = cards.findIndex((c) => c.getVal() === null);
@@ -3360,13 +3429,14 @@
       return makeOptions(cardObj.isAc2)
         .map((o) => {
           const sel = chosen === o.catY;
+          const sideClass = o.catY >= 2 ? "mfdpm-btn-left" : "mfdpm-btn-right";
           const interactiveAttrs = isPreview
             ? ""
             : `data-deck-card="${escapeHtml(cardObj.id)}" data-deck-cat="${o.catY}" aria-pressed="${sel ? "true" : "false"}"`;
           return `
             <button
               type="button"
-              class="mfdpm-btn ${sel ? "selected" : ""}"
+              class="mfdpm-btn ${sideClass} ${sel ? "selected" : ""}"
               ${interactiveAttrs}
               ${isPreview ? 'tabindex="-1"' : ""}
             >
@@ -3420,10 +3490,11 @@
           .map((c) => {
             const realIdx = cards.indexOf(c);
             const v = c.getVal();
+            const sideColor = v >= 2 ? lCol : rCol;
             return `
               <button type="button" class="deck-done-row" data-deck-jump="${realIdx}">
                 <span class="deck-done-label"><strong>${escapeHtml(c.code)}</strong> &middot; ${escapeHtml(c.plainTitle || c.code)}</span>
-                <span class="score-pill deck-done-score">${ptsLabelMap[v] || "-"}</span>
+                <span class="score-pill deck-done-score" style="--pill-color:${escapeHtml(sideColor)};">${ptsLabelMap[v] || "-"}</span>
               </button>
             `;
           })
@@ -3504,11 +3575,40 @@
       `;
     }
 
+    const computeScoreRatio = () => {
+      let leftPts = 0;
+      let rightPts = 0;
+      visibleCards.forEach((c) => {
+        const v = c.getVal();
+        if (v === null) return;
+        const dec = decodeMfdpmCategory(v);
+        leftPts += dec.poin_kiri;
+        rightPts += dec.poin_kanan;
+      });
+      const sum = leftPts + rightPts;
+      if (sum <= 0) return { leftPct: 0, rightPct: 0 };
+      return {
+        leftPct: (leftPts / sum) * 100,
+        rightPct: (rightPts / sum) * 100
+      };
+    };
+
+    const ratio = computeScoreRatio();
+    const vsWrappedHtml = vsCardHtml.replace(
+      "<!--MFDPM_SCORE_BAR-->",
+      `<div class="mfdpm-score-bar" aria-hidden="true">
+        <div class="mfdpm-score-seg mfdpm-score-seg-left" id="mfdpm-bar-left" style="width:${ratio.leftPct.toFixed(1)}%;"></div>
+        <div class="mfdpm-score-seg mfdpm-score-seg-right" id="mfdpm-bar-right" style="width:${ratio.rightPct.toFixed(1)}%;"></div>
+      </div>`
+    );
+
     appRoot.innerHTML = `
-      ${vsCardHtml}
-      ${refHtml || ""}
-      <p class="instruction-strip">${infoHtml}</p>
-      ${mainAreaHtml}
+      <div class="mfdpm-deck-theme" style="--left-color: ${escapeHtml(lCol)}; --right-color: ${escapeHtml(rCol)};">
+        ${vsWrappedHtml}
+        ${refHtml || ""}
+        <p class="instruction-strip">${infoHtml}</p>
+        ${mainAreaHtml}
+      </div>
       <div id="step-alert" class="alert alert-danger hidden"></div>
       <div class="actions-bar">
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
@@ -3588,6 +3688,11 @@
             b.classList.toggle("selected", sel);
             b.setAttribute("aria-pressed", sel ? "true" : "false");
           });
+          const nextRatio = computeScoreRatio();
+          const barL = document.getElementById("mfdpm-bar-left");
+          const barR = document.getElementById("mfdpm-bar-right");
+          if (barL) barL.style.width = `${nextRatio.leftPct.toFixed(1)}%`;
+          if (barR) barR.style.width = `${nextRatio.rightPct.toFixed(1)}%`;
           isAnimating = true;
           activeCardEl.classList.remove("anim-pop", "anim-return-left", "anim-return-right");
           activeCardEl.classList.add(catY >= 2 ? "anim-swipe-left" : "anim-swipe-right");
@@ -3610,7 +3715,7 @@
               ds.idx = ds.idx + 1;
             }
             render();
-          }, 365);
+          }, 560);
         }
       });
     });
@@ -3668,20 +3773,29 @@
       })),
       shortLeft: pair.leftName,
       shortRight: pair.rightName,
+      leftColor: getVignetteColor(pair.leftId, cls),
+      rightColor: getVignetteColor(pair.rightId, cls),
       vsCardHtml: `
         <div class="mfdpm-sticky-vs">
           <span class="vignette-badge">Fiktif &middot; Perbandingan Berpasangan (${step.indexInPhase}/${step.totalInPhase})</span>
           <div class="mfdpm-vs-row">
-            <div class="mfdpm-side">
-              <span class="mfdpm-side-label">Sisi Kiri (${escapeHtml(pair.leftId)})</span>
-              <span class="mfdpm-side-name">${escapeHtml(pair.leftName)}</span>
+            <div class="mfdpm-side mfdpm-side-left">
+              <span class="mfdpm-avatar mfdpm-avatar-left" aria-hidden="true">${escapeHtml(getInitials(pair.leftName))}</span>
+              <div class="mfdpm-side-text">
+                <span class="mfdpm-side-label">Sisi Kiri (${escapeHtml(pair.leftId)})</span>
+                <span class="mfdpm-side-name">${escapeHtml(pair.leftName)}</span>
+              </div>
             </div>
             <span class="mfdpm-vs-sep">VS</span>
             <div class="mfdpm-side mfdpm-side-right">
-              <span class="mfdpm-side-label">Sisi Kanan (${escapeHtml(pair.rightId)})</span>
-              <span class="mfdpm-side-name">${escapeHtml(pair.rightName)}</span>
+              <div class="mfdpm-side-text">
+                <span class="mfdpm-side-label">Sisi Kanan (${escapeHtml(pair.rightId)})</span>
+                <span class="mfdpm-side-name">${escapeHtml(pair.rightName)}</span>
+              </div>
+              <span class="mfdpm-avatar mfdpm-avatar-right" aria-hidden="true">${escapeHtml(getInitials(pair.rightName))}</span>
             </div>
           </div>
+          <!--MFDPM_SCORE_BAR-->
         </div>
       `,
       refHtml: renderVignetteRefCardHtml(cls, [pair.leftId, pair.rightId], false),
@@ -3783,11 +3897,11 @@
       : `Catatan atau gambaran umum mengenai ${escapeHtml(peerName)}`;
 
     const html = `
-      <div class="target-banner">
+      <div class="target-banner" style="--member-color: ${escapeHtml(getMemberColor(peerName))}; border-left-color: ${escapeHtml(getMemberColor(peerName))};">
         <div class="target-banner-inner">
-          <div class="target-avatar" aria-hidden="true">${escapeHtml(getInitials(peerName))}</div>
+          <div class="target-avatar target-avatar-member" aria-hidden="true">${escapeHtml(getInitials(peerName))}</div>
           <div>
-            <div class="target-kicker">Rekan Sekelompok (${step.indexInPhase}/${step.totalInPhase})</div>
+            <div class="target-kicker">Kelompok &middot; Rubrik &amp; Bintang (${step.indexInPhase}/${step.totalInPhase + 1})</div>
             <h2>${escapeHtml(peerName)}</h2>
             <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
           </div>
@@ -3894,11 +4008,11 @@
     const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
 
     const html = `
-      <div class="target-banner">
+      <div class="target-banner" style="--member-color: var(--accent-color); border-left-color: var(--accent-color);">
         <div class="target-banner-inner">
           <div class="target-avatar target-avatar-self" aria-hidden="true">${escapeHtml(getInitials(state.raterName))}</div>
           <div>
-            <div class="target-kicker">Diri Sendiri</div>
+            <div class="target-kicker">Kelompok &middot; Diri Sendiri</div>
             <h2>${escapeHtml(state.raterName)}</h2>
             <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
           </div>
@@ -3995,20 +4109,29 @@
       cards,
       shortLeft,
       shortRight,
+      leftColor: getMemberColor(pair.left),
+      rightColor: getMemberColor(pair.right),
       vsCardHtml: `
         <div class="mfdpm-sticky-vs">
           <span class="vignette-badge">Kelompok &middot; Perbandingan Berpasangan (${step.indexInPhase}/${step.totalInPhase})</span>
           <div class="mfdpm-vs-row">
-            <div class="mfdpm-side">
-              <span class="mfdpm-side-label">Sisi Kiri</span>
-              <span class="mfdpm-side-name">${escapeHtml(pair.left)}${leftBadge}</span>
+            <div class="mfdpm-side mfdpm-side-left">
+              <span class="mfdpm-avatar mfdpm-avatar-left" aria-hidden="true">${escapeHtml(getInitials(pair.left))}</span>
+              <div class="mfdpm-side-text">
+                <span class="mfdpm-side-label">Sisi Kiri</span>
+                <span class="mfdpm-side-name">${escapeHtml(pair.left)}${leftBadge}</span>
+              </div>
             </div>
             <span class="mfdpm-vs-sep">VS</span>
             <div class="mfdpm-side mfdpm-side-right">
-              <span class="mfdpm-side-label">Sisi Kanan</span>
-              <span class="mfdpm-side-name">${escapeHtml(pair.right)}${rightBadge}</span>
+              <div class="mfdpm-side-text">
+                <span class="mfdpm-side-label">Sisi Kanan</span>
+                <span class="mfdpm-side-name">${escapeHtml(pair.right)}${rightBadge}</span>
+              </div>
+              <span class="mfdpm-avatar mfdpm-avatar-right" aria-hidden="true">${escapeHtml(getInitials(pair.right))}</span>
             </div>
           </div>
+          <!--MFDPM_SCORE_BAR-->
         </div>
       `,
       refHtml: "",
@@ -4028,7 +4151,12 @@
 
     renderCsaBoard({
       stages: items,
-      targets: members.map((m) => ({ id: m, label: m, isSelf: m === state.raterName })),
+      targets: members.map((m) => ({
+        id: m,
+        label: m,
+        isSelf: m === state.raterName,
+        color: getMemberColor(m)
+      })),
       totalPts,
       perMember,
       getVal: getCsaValue,
