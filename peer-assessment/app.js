@@ -685,6 +685,11 @@
     ];
   }
 
+  function getVigMfdpmDimensions(cls) {
+    const mfdpmDims = getMfdpmDimensions(cls);
+    return mfdpmDims.length > 0 ? mfdpmDims : getVignetteClusters(cls);
+  }
+
   function getVigCsaTotalPoints(cls) {
     const vignettes = getClassVignettes(cls);
     const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
@@ -880,7 +885,7 @@
   }
 
   function isVigMfdpmPairComplete(pairId, cls) {
-    return getVignetteClusters(cls).every((d) => getVigMfdpmChoice(pairId, d.id) !== null);
+    return getVigMfdpmDimensions(cls).every((d) => getVigMfdpmChoice(pairId, d.id) !== null);
   }
 
   // --- 3-BLOCK COUNTERBALANCING & PHASE TIMER HELPERS ---
@@ -3860,12 +3865,12 @@
   function renderVignetteMfdpmStep(step) {
     const cls = getSelectedClass();
     const pair = step.pair;
-    const clusters = getVignetteClusters(cls);
+    const dims = getVigMfdpmDimensions(cls);
     const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
 
     renderMfdpmDeckView({
       deckKey: `vig_${pair.id}`,
-      cards: clusters.map((dim) => ({
+      cards: dims.map((dim) => ({
         id: dim.id,
         code: dim.id,
         title: dim.title,
@@ -4668,9 +4673,9 @@
     // 4. MF-DPM Pairwise 3-point allocations (Vignette + Kelompok Nyata)
     const mfdpmRows = [];
     if (isMfdpmEnabled(cls) && Array.isArray(state.vignetteMfdpmPairs)) {
-      const vigClusters = getVignetteClusters(cls);
+      const vigDims = getVigMfdpmDimensions(cls);
       state.vignetteMfdpmPairs.forEach((pair) => {
-        vigClusters.forEach((dim) => {
+        vigDims.forEach((dim) => {
           const catY = getVigMfdpmChoice(pair.id, dim.id);
           if (catY === null) return;
           const decoded = decodeMfdpmCategory(catY);
