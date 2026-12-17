@@ -706,6 +706,17 @@
     return mfdpmDims.length > 0 ? mfdpmDims : getVignetteClusters(cls);
   }
 
+  function getVigCsaStages(cls) {
+    if (cls && cls.mfdpm && cls.mfdpm.dimensions === "all_items") {
+      return getClassItems(cls).map((item) => ({
+        id: item.id,
+        title: item.title,
+        plainTitle: item.plainTitle || item.title
+      }));
+    }
+    return getVignetteClusters(cls);
+  }
+
   function getVigCsaTotalPoints(cls) {
     const vignettes = getClassVignettes(cls);
     const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
@@ -814,7 +825,7 @@
   function isVigCsaAllComplete(cls) {
     const activeCls = cls || getSelectedClass();
     if (!isCsaEnabled(activeCls)) return true;
-    return getVignetteClusters(activeCls).every((cl) => evaluateVigCsaCluster(cl.id, activeCls).ok);
+    return getVigCsaStages(activeCls).every((cl) => evaluateVigCsaCluster(cl.id, activeCls).ok);
   }
 
   function ensureVignetteMfdpmPairs(cls) {
@@ -3465,16 +3476,18 @@
     });
   }
 
-  // --- STEP 3b: VIGNETTE CSA (30 POIN PER KLASTER, TANPA DIRI SENDIRI) ---
+  // --- STEP 3b: VIGNETTE CSA (30 POIN PER PROSES/KLASTER, TANPA DIRI SENDIRI) ---
   function renderVignetteCsaStep() {
     const cls = getSelectedClass();
-    const clusters = getVignetteClusters(cls);
+    const stages = getVigCsaStages(cls);
+    const isItemLevel = Boolean(cls && cls.mfdpm && cls.mfdpm.dimensions === "all_items");
+    const unitLabel = isItemLevel ? "Proses" : "Klaster";
     const vignettes = getClassVignettes(cls);
     const totalPts = getVigCsaTotalPoints(cls);
     const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
 
     renderCsaBoard({
-      stages: clusters,
+      stages,
       targets: vignettes.map((v) => ({
         id: v.id,
         label: `${v.id} — ${v.name}`,
@@ -3493,14 +3506,14 @@
       bannerHtml: `
         <div class="target-banner">
           <div class="target-kicker">Fiktif &middot; Distribusi Poin</div>
-          <h2>Distribusi ${totalPts} Poin per Klaster</h2>
+          <h2>Distribusi ${totalPts} Poin per ${unitLabel}</h2>
           <p class="target-sub">${vignettes.map((v) => escapeHtml(v.name)).join(", ")} &bull; Acuan rata-rata: ${perMember} poin/tokoh</p>
         </div>
       `,
       refHtml: renderVignetteRefCardHtml(cls),
       infoHtml: `Geser <em>slider</em>, ketik angka, atau klik <strong>&minus; / +</strong> untuk membagikan total <strong>${totalPts} poin</strong> di antara ketiga tokoh kasus (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata).`,
-      errorAlertText: `Mohon pastikan setiap klaster berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
-      unitLabel: "Klaster",
+      errorAlertText: `Mohon pastikan setiap ${unitLabel.toLowerCase()} berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
+      unitLabel,
       onBindExtra: bindVignetteRefToggle
     });
   }
@@ -3869,7 +3882,7 @@
               ds.idx = ds.idx + 1;
             }
             render();
-          }, 560);
+          }, 740);
         }
       });
     });
@@ -3997,7 +4010,7 @@
 
         <div class="transition-order-block">
           <strong>Urutan Bagian:</strong>
-          <ol class="arc-timeline arc-timeline-compact" style="margin-top:0.55rem;">${seqTimelineHtml}</ol>
+          <ol class="arc-timeline arc-timeline-compact arc-timeline-horizontal" style="margin-top:0.65rem;">${seqTimelineHtml}</ol>
         </div>
 
         <div class="actions-bar">
@@ -4359,11 +4372,13 @@
       } else if (s.type === "vignette_csa") {
         const ok = isVigCsaAllComplete(cls);
         if (!ok) allComplete = false;
+        const vigCsaStages = getVigCsaStages(cls);
+        const vigRange = vigCsaStages.length > 0 ? `${vigCsaStages[0].id}–${vigCsaStages[vigCsaStages.length - 1].id}` : "K1–K3";
         rows.push({
           idx,
           group: "fiktif",
           jenis: "Fiktif · Distribusi Poin",
-          nama: `Distribusi ${getVigCsaTotalPoints(cls)} Poin (K1–K${getVignetteClusters(cls).length})`,
+          nama: `Distribusi ${getVigCsaTotalPoints(cls)} Poin (${vigRange})`,
           ok
         });
       } else if (s.type === "vignette_mfdpm") {
@@ -4774,9 +4789,9 @@
     const csaRows = [];
     if (isCsaEnabled(cls)) {
       const perMember = (cls && cls.csa && Number(cls.csa.pointsPerMember)) || 10;
-      const vigClusters = getVignetteClusters(cls);
+      const vigCsaStages = getVigCsaStages(cls);
       const vigTotalPts = getVigCsaTotalPoints(cls);
-      vigClusters.forEach((cl) => {
+      vigCsaStages.forEach((cl) => {
         vignettes.forEach((v) => {
           const val = getVigCsaValue(cl.id, v.id);
           if (val === null) return;

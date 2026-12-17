@@ -2676,7 +2676,7 @@ textarea {
   border-radius: var(--radius);
   padding: 1.25rem 1.25rem 1.15rem;
   box-shadow: var(--shadow);
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease;
+  transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 680ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .deck-card-behind {
@@ -2702,23 +2702,23 @@ textarea {
 }
 
 .deck-card.anim-pop {
-  animation: deckPopIn 240ms ease-out;
+  animation: deckPopIn 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .deck-card.anim-swipe-left {
-  animation: deckSwipeLeft 580ms cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+  animation: deckSwipeLeft 780ms cubic-bezier(0.22, 0.85, 0.25, 1) forwards;
 }
 
 .deck-card.anim-swipe-right {
-  animation: deckSwipeRight 580ms cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+  animation: deckSwipeRight 780ms cubic-bezier(0.22, 0.85, 0.25, 1) forwards;
 }
 
 .deck-card.anim-return-left {
-  animation: deckReturnLeft 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: deckReturnLeft 640ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .deck-card.anim-return-right {
-  animation: deckReturnRight 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: deckReturnRight 640ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes deckPopIn {
@@ -2737,13 +2737,17 @@ textarea {
     opacity: 1;
     transform: translateX(0) rotate(0);
   }
-  30% {
+  26% {
     opacity: 1;
-    transform: translateX(12px) rotate(1.2deg);
+    transform: translateX(10px) rotate(1deg);
+  }
+  65% {
+    opacity: 0.65;
+    transform: translateX(-56%) rotate(-3.5deg);
   }
   100% {
     opacity: 0;
-    transform: translateX(-112%) rotate(-7deg);
+    transform: translateX(-110%) rotate(-6deg);
   }
 }
 
@@ -2752,13 +2756,17 @@ textarea {
     opacity: 1;
     transform: translateX(0) rotate(0);
   }
-  30% {
+  26% {
     opacity: 1;
-    transform: translateX(-12px) rotate(-1.2deg);
+    transform: translateX(-10px) rotate(-1deg);
+  }
+  65% {
+    opacity: 0.65;
+    transform: translateX(56%) rotate(3.5deg);
   }
   100% {
     opacity: 0;
-    transform: translateX(112%) rotate(7deg);
+    transform: translateX(110%) rotate(6deg);
   }
 }
 
@@ -2999,7 +3007,49 @@ textarea {
   }
 
   .transition-order-block {
-    text-align: center;
+    text-align: left;
+  }
+
+  .arc-timeline-horizontal {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-item {
+    display: block;
+    padding: 0 0 0.55rem 2.15rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-item:last-child {
+    padding-bottom: 0;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-marker {
+    position: absolute;
+    top: 0.25rem;
+    left: 0;
+    margin-bottom: 0;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-line {
+    display: block;
+    left: 11.5px;
+    top: calc(0.25rem + 24px + 3px);
+    bottom: 2px;
+    width: 1.5px;
+    height: auto;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-item:last-child .arc-timeline-line {
+    display: none;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-chip {
+    display: flex;
+    width: 100%;
   }
 
   .seq-chips {
@@ -3255,6 +3305,98 @@ textarea {
   font-weight: 600;
   color: var(--text);
   box-shadow: var(--shadow-resting);
+}
+
+/* Desktop horizontal 3-column layout for transition order */
+.arc-timeline-horizontal {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.arc-timeline-horizontal .arc-timeline-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.48rem;
+  padding: 0.82rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.arc-timeline-horizontal .arc-timeline-marker {
+  position: relative;
+  top: auto;
+  left: auto;
+}
+
+.arc-timeline-horizontal .arc-timeline-line {
+  display: none;
+}
+
+.arc-timeline-horizontal .arc-timeline-chip {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.86rem;
+  line-height: 1.38;
+}
+
+@media (max-width: 600px) {
+  .transition-order-block {
+    text-align: left;
+  }
+
+  .arc-timeline-horizontal {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-item {
+    display: block;
+    padding: 0 0 0.55rem 2.15rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-item:last-child {
+    padding-bottom: 0;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-marker {
+    position: absolute;
+    top: 0.25rem;
+    left: 0;
+    margin-bottom: 0;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-line {
+    display: block;
+    left: 11.5px;
+    top: calc(0.25rem + 24px + 3px);
+    bottom: 2px;
+    width: 1.5px;
+    height: auto;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-item:last-child .arc-timeline-line {
+    display: none;
+  }
+
+  .arc-timeline-horizontal .arc-timeline-chip {
+    display: flex;
+    width: 100%;
+    min-height: 30px;
+    padding: 0.28rem 0.75rem;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-resting);
+  }
 }
 
 /* === ARC UI MODULE 4: COPY BUTTON === */
