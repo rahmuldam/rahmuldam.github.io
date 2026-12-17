@@ -3636,16 +3636,8 @@
         ${cardsHtml}
       `;
     } else {
-      const dotsHtml = visibleCards
-        .map((c) => {
-          const realIdx = cards.indexOf(c);
-          const answered = c.getVal() !== null;
-          const active = realIdx === ds.idx;
-          return `<button type="button" class="deck-dot-btn ${active ? "active" : answered ? "answered" : ""}" data-deck-jump="${realIdx}">${escapeHtml(c.code)}${answered && !active ? " &#10003;" : ""}</button>`;
-        })
-        .join("");
-
       let stageHtml = "";
+      let topCounterText = `${visibleCards.length} / ${visibleCards.length} terisi`;
       if (allDone && ds.idx >= cards.length) {
         const summaryRows = visibleCards
           .map((c) => {
@@ -3680,9 +3672,12 @@
             ? "anim-return-left"
             : ds.enterAnim === "return-right"
             ? "anim-return-right"
+            : ds.enterAnim === "none"
+            ? ""
             : "anim-pop";
-        ds.enterAnim = "pop";
+        ds.enterAnim = "none";
         const visPos = Math.max(1, cards.slice(0, safeIdx + 1).filter((c) => !c.isAc2).length);
+        topCounterText = `Kartu ${visPos} dari ${visibleCards.length}`;
 
         const renderPreviewCard = (cardObj, tierClass) => {
           if (!cardObj) return "";
@@ -3694,7 +3689,7 @@
               <h3 class="deck-card-title">${cardObj.title}</h3>
               <div class="deck-drag-hint">
                 <span>&larr; ${escapeHtml(shortLeft)}</span>
-                <span class="deck-drag-hint-mid">Geser kartu atau pilih tombol</span>
+                <span class="deck-drag-hint-mid">Tarik ke sudut atau pilih tombol</span>
                 <span>${escapeHtml(shortRight)} &rarr;</span>
               </div>
               <div class="deck-card-shade" aria-hidden="true"></div>
@@ -3703,8 +3698,6 @@
         };
 
         const curVal = activeCard.getVal();
-        const initLeftStamp = curVal !== null && curVal >= 2 ? `${ptsLabelMap[curVal]} · ${shortLeft}` : "";
-        const initRightStamp = curVal !== null && curVal <= 1 ? `${ptsLabelMap[curVal]} · ${shortRight}` : "";
 
         stageHtml = `
           <div class="deck-td3-root">
@@ -3721,9 +3714,8 @@
                 ${renderPreviewCard(nextCard2, "deck-card-behind-2")}
                 ${renderPreviewCard(nextCard1, "deck-card-behind-1")}
                 <article class="deck-card deck-card-front ${enterAnimClass}" id="active-deck-card" ${curVal !== null ? `data-score-tint="${curVal}"` : ""}>
+                  <div class="deck-card-tint-layer" aria-hidden="true"></div>
                   <div class="deck-card-ratio-bar" aria-hidden="true"></div>
-                  <span class="deck-stamp deck-stamp-left ${initLeftStamp ? "is-visible" : ""}" id="deck-stamp-left">${escapeHtml(initLeftStamp)}</span>
-                  <span class="deck-stamp deck-stamp-right ${initRightStamp ? "is-visible" : ""}" id="deck-stamp-right">${escapeHtml(initRightStamp)}</span>
                   <div class="deck-card-top">
                     <span class="item-code">${escapeHtml(activeCard.code)}</span>
                   </div>
@@ -3746,9 +3738,8 @@
             </div>
             <div class="deck-controls deck-controls-outer">
               <button type="button" id="btn-deck-undo" class="btn btn-secondary btn-small" ${safeIdx === 0 ? "disabled" : ""}>
-                &#8634; Urungkan / Sebelumnya
+                &#8634; Urungkan
               </button>
-              <span class="deck-counter">Kartu ${visPos} dari ${visibleCards.length}</span>
             </div>
           </div>
         `;
@@ -3757,7 +3748,7 @@
       mainAreaHtml = `
         <div class="deck-wrapper">
           <div class="deck-topbar">
-            <div class="deck-dots" aria-label="Navigasi kartu perbandingan">${dotsHtml}</div>
+            <span class="deck-counter">${topCounterText}</span>
             <div class="arc-segmented" role="group" aria-label="Mode tampilan perbandingan">
               <span class="arc-seg-indicator" aria-hidden="true"></span>
               <button type="button" class="arc-seg-btn" data-deck-mode="deck" aria-pressed="true">Mode Kartu</button>
@@ -3849,10 +3840,6 @@
     }
 
     let isAnimating = false;
-    const stampForCat = (catY) => {
-      if (catY >= 2) return { side: "left", text: `${ptsLabelMap[catY]} · ${shortLeft}` };
-      return { side: "right", text: `${ptsLabelMap[catY]} · ${shortRight}` };
-    };
 
     const advanceAfterFlight = () => {
       if (ds.editingFromDone && cards.every((c) => c.getVal() !== null)) {
@@ -3902,7 +3889,7 @@
       if (isAnimating) return;
       cardObj.setVal(catY);
       ds.lastSwipeDir[cardObj.id] = catY >= 2 ? "left" : "right";
-      ds.enterAnim = "pop";
+      ds.enterAnim = "none";
 
       const actionScope = document.getElementById("deck-action-bar") || appRoot;
       actionScope.querySelectorAll(`[data-deck-card="${CSS.escape(cardObj.id)}"][data-deck-cat]`).forEach((b) => {
@@ -3925,18 +3912,6 @@
       isAnimating = true;
       setArenaQuad(catY, activeCardEl, catY);
 
-      const st = stampForCat(catY);
-      const stampLeft = document.getElementById("deck-stamp-left");
-      const stampRight = document.getElementById("deck-stamp-right");
-      if (stampLeft) {
-        stampLeft.textContent = st.side === "left" ? st.text : "";
-        stampLeft.classList.toggle("is-visible", st.side === "left");
-      }
-      if (stampRight) {
-        stampRight.textContent = st.side === "right" ? st.text : "";
-        stampRight.classList.toggle("is-visible", st.side === "right");
-      }
-
       const stageEl = document.getElementById("deck-stage");
       if (stageEl) stageEl.style.setProperty("--lift", "1");
       const behind1 = appRoot.querySelector(".deck-card-behind-1");
@@ -3947,31 +3922,20 @@
       activeCardEl.setAttribute("data-flying", "true");
       activeCardEl.classList.remove("anim-pop", "anim-return-left", "anim-return-right");
 
-      if (dragInfo) {
-        const dir = catY >= 2 ? -1 : 1;
-        const isTop = catY === 3 || catY === 0;
-        const reach = (activeCardEl.offsetWidth || 320) * 1.32;
-        const endX = dir * reach;
-        const endY = dragInfo.ry + (isTop ? -58 : 42);
-        const endRot = dir * (isTop ? 12 : 7);
-        activeCardEl.style.transition = "transform 540ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease 200ms";
-        requestAnimationFrame(() => {
-          activeCardEl.style.transform = `translate(${endX}px, ${endY}px) rotate(${endRot}deg)`;
-          activeCardEl.style.opacity = "0";
-        });
-        setTimeout(advanceAfterFlight, 520);
-      } else {
-        const flyClass =
-          catY === 3
-            ? "anim-fly-left-strong"
-            : catY === 2
-            ? "anim-fly-left-soft"
-            : catY === 1
-            ? "anim-fly-right-soft"
-            : "anim-fly-right-strong";
-        activeCardEl.classList.add(flyClass);
-        setTimeout(advanceAfterFlight, 720);
-      }
+      const dir = catY >= 2 ? -1 : 1;
+      const isTop = catY === 3 || catY === 0;
+      const reach = (activeCardEl.offsetWidth || 320) * 1.32;
+      const endX = dir * reach;
+      const baseY = dragInfo ? dragInfo.ry : 0;
+      const endY = baseY + (isTop ? -60 : 44);
+      const endRot = dir * (isTop ? 12 : 7);
+      const flightMs = dragInfo ? 540 : 600;
+      activeCardEl.style.transition = `transform ${flightMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity 340ms ease ${dragInfo ? 180 : 220}ms`;
+      requestAnimationFrame(() => {
+        activeCardEl.style.transform = `translate3d(${endX}px, ${endY}px, 0) rotate(${endRot}deg)`;
+        activeCardEl.style.opacity = "0";
+      });
+      setTimeout(advanceAfterFlight, flightMs - 20);
     };
 
     appRoot.querySelectorAll("[data-deck-cat]").forEach((btn) => {
@@ -4025,8 +3989,6 @@
     if (!ds.listMode) {
       const activeCardEl = document.getElementById("active-deck-card");
       const stageEl = document.getElementById("deck-stage");
-      const stampLeft = document.getElementById("deck-stamp-left");
-      const stampRight = document.getElementById("deck-stamp-right");
       const activeCardObj = cards[ds.idx];
 
       if (activeCardEl && activeCardObj) {
@@ -4070,7 +4032,7 @@
           if (dragState.samples.length > 6) dragState.samples.shift();
 
           const rot = dx * 0.055;
-          activeCardEl.style.transform = `translate(${dx}px, ${ry}px) rotate(${rot.toFixed(2)}deg)`;
+          activeCardEl.style.transform = `translate3d(${dx}px, ${ry}px, 0) rotate(${rot.toFixed(2)}deg)`;
           if (stageEl) {
             const lift = Math.min(1, Math.hypot(dx, ry * 0.6) / 130);
             stageEl.style.setProperty("--lift", lift.toFixed(3));
@@ -4078,16 +4040,6 @@
 
           const previewCat = catForOffset(dx, ry);
           setArenaQuad(previewCat, activeCardEl, activeCardObj.getVal());
-          if (stampLeft) {
-            const showL = previewCat !== null && previewCat >= 2;
-            stampLeft.textContent = showL ? `${ptsLabelMap[previewCat]} · ${shortLeft}` : "";
-            stampLeft.classList.toggle("is-visible", showL);
-          }
-          if (stampRight) {
-            const showR = previewCat !== null && previewCat <= 1;
-            stampRight.textContent = showR ? `${ptsLabelMap[previewCat]} · ${shortRight}` : "";
-            stampRight.classList.toggle("is-visible", showR);
-          }
         });
 
         const endDrag = (e, cancelled) => {
@@ -4121,18 +4073,7 @@
             activeCardEl.style.transition = "";
             activeCardEl.style.transform = "";
             if (stageEl) stageEl.style.setProperty("--lift", "0");
-            const curV = activeCardObj.getVal();
-            setArenaQuad(null, activeCardEl, curV);
-            if (stampLeft) {
-              const showL = curV !== null && curV >= 2;
-              stampLeft.textContent = showL ? `${ptsLabelMap[curV]} · ${shortLeft}` : "";
-              stampLeft.classList.toggle("is-visible", showL);
-            }
-            if (stampRight) {
-              const showR = curV !== null && curV <= 1;
-              stampRight.textContent = showR ? `${ptsLabelMap[curV]} · ${shortRight}` : "";
-              stampRight.classList.toggle("is-visible", showR);
-            }
+            setArenaQuad(null, activeCardEl, activeCardObj.getVal());
           }
         };
 

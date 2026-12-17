@@ -2674,14 +2674,14 @@ textarea {
   position: relative;
   width: 100%;
   border-radius: 24px;
-  padding: 2.35rem 1.35rem 1.2rem;
+  padding: 2.35rem 1.35rem 1.3rem;
   background: color-mix(in srgb, var(--surface-muted) 88%, #000000 4%);
   border: 1px solid var(--border-strong);
   box-shadow: inset 0 3px 14px rgba(15, 23, 42, 0.11), inset 0 1px 3px rgba(15, 23, 42, 0.08);
   overflow: hidden;
   display: grid;
   justify-items: center;
-  gap: 1.15rem;
+  gap: 1.85rem;
 }
 
 html[data-rahmuldam-theme="dark"] .deck-arena {
@@ -2773,7 +2773,7 @@ html[data-rahmuldam-theme="dark"] .deck-arena {
 }
 
 .arena-corner-bl {
-  bottom: 6.1rem;
+  bottom: 7.2rem;
   left: 0.95rem;
   color: var(--left-color);
 }
@@ -2785,7 +2785,7 @@ html[data-rahmuldam-theme="dark"] .deck-arena {
 }
 
 .arena-corner-br {
-  bottom: 6.1rem;
+  bottom: 7.2rem;
   right: 0.95rem;
   color: var(--right-color);
 }
@@ -2800,11 +2800,11 @@ html[data-rahmuldam-theme="dark"] .deck-arena {
 
 .deck-stage {
   position: relative;
-  z-index: 2;
+  z-index: 5;
   isolation: isolate;
   width: min(100%, 24rem);
   height: 13.5rem;
-  margin: 0.4rem 0 1.25rem;
+  margin: 0.35rem 0 0.75rem;
   --lift: 0;
 }
 
@@ -2832,7 +2832,17 @@ html[data-rahmuldam-theme="dark"] .deck-arena {
   z-index: 3;
   cursor: grab;
   touch-action: none;
-  transition: transform 420ms var(--ease-spring), opacity 300ms var(--ease-standard), box-shadow 200ms var(--ease-standard), background 220ms ease, border-color 220ms ease;
+  transition: transform 420ms var(--ease-spring), opacity 300ms var(--ease-standard), box-shadow 200ms var(--ease-standard), border-color 200ms ease;
+}
+
+.deck-card-tint-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 200ms var(--ease-standard);
 }
 
 .deck-card-ratio-bar {
@@ -2841,14 +2851,19 @@ html[data-rahmuldam-theme="dark"] .deck-arena {
   left: 0;
   right: 0;
   height: 4px;
+  z-index: 2;
   opacity: 0;
   pointer-events: none;
   transition: opacity 180ms ease;
 }
 
 .deck-card[data-score-tint="3"] {
-  background: color-mix(in srgb, var(--left-color) 24%, var(--surface));
   border-color: var(--left-color);
+}
+
+.deck-card[data-score-tint="3"] .deck-card-tint-layer {
+  opacity: 1;
+  background: color-mix(in srgb, var(--left-color) 26%, transparent);
 }
 
 .deck-card[data-score-tint="3"] .deck-card-ratio-bar {
@@ -2857,36 +2872,52 @@ html[data-rahmuldam-theme="dark"] .deck-arena {
 }
 
 .deck-card[data-score-tint="2"] {
+  border-color: var(--left-color);
+}
+
+.deck-card[data-score-tint="2"] .deck-card-tint-layer {
+  opacity: 1;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--left-color) 24%, var(--surface)) 0% 66.67%,
-    color-mix(in srgb, var(--right-color) 24%, var(--surface)) 66.67% 100%
+    color-mix(in srgb, var(--left-color) 28%, transparent) 0%,
+    color-mix(in srgb, var(--left-color) 22%, transparent) 52%,
+    color-mix(in srgb, var(--right-color) 22%, transparent) 80%,
+    color-mix(in srgb, var(--right-color) 26%, transparent) 100%
   );
-  border-color: var(--left-color);
 }
 
 .deck-card[data-score-tint="2"] .deck-card-ratio-bar {
   opacity: 1;
-  background: linear-gradient(90deg, var(--left-color) 0% 66.67%, var(--right-color) 66.67% 100%);
+  background: linear-gradient(90deg, var(--left-color) 0%, var(--left-color) 56%, var(--right-color) 78%, var(--right-color) 100%);
 }
 
 .deck-card[data-score-tint="1"] {
+  border-color: var(--right-color);
+}
+
+.deck-card[data-score-tint="1"] .deck-card-tint-layer {
+  opacity: 1;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--left-color) 24%, var(--surface)) 0% 33.33%,
-    color-mix(in srgb, var(--right-color) 24%, var(--surface)) 33.33% 100%
+    color-mix(in srgb, var(--left-color) 26%, transparent) 0%,
+    color-mix(in srgb, var(--left-color) 22%, transparent) 20%,
+    color-mix(in srgb, var(--right-color) 22%, transparent) 48%,
+    color-mix(in srgb, var(--right-color) 28%, transparent) 100%
   );
-  border-color: var(--right-color);
 }
 
 .deck-card[data-score-tint="1"] .deck-card-ratio-bar {
   opacity: 1;
-  background: linear-gradient(90deg, var(--left-color) 0% 33.33%, var(--right-color) 33.33% 100%);
+  background: linear-gradient(90deg, var(--left-color) 0%, var(--left-color) 22%, var(--right-color) 44%, var(--right-color) 100%);
 }
 
 .deck-card[data-score-tint="0"] {
-  background: color-mix(in srgb, var(--right-color) 24%, var(--surface));
   border-color: var(--right-color);
+}
+
+.deck-card[data-score-tint="0"] .deck-card-tint-layer {
+  opacity: 1;
+  background: color-mix(in srgb, var(--right-color) 26%, transparent);
 }
 
 .deck-card[data-score-tint="0"] .deck-card-ratio-bar {
@@ -2903,6 +2934,7 @@ html[data-rahmuldam-theme="dark"] .deck-arena {
 .deck-card-front[data-flying="true"] {
   box-shadow: var(--shadow-floating);
   pointer-events: none;
+  will-change: transform, opacity;
 }
 
 .deck-card-behind {
@@ -2949,13 +2981,29 @@ html[data-rahmuldam-theme="dark"] .deck-card-shade {
 }
 
 .deck-card-top {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
 }
 
+.deck-card .item-code {
+  background: #111418;
+  color: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+html[data-rahmuldam-theme="dark"] .deck-card .item-code {
+  background: #ffffff;
+  color: #111418;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
 .deck-card-title {
+  position: relative;
+  z-index: 1;
   margin: 0.35rem 0;
   font-family: var(--font-display);
   font-size: 1.15rem;
@@ -2965,6 +3013,8 @@ html[data-rahmuldam-theme="dark"] .deck-card-shade {
 }
 
 .deck-drag-hint {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2980,47 +3030,18 @@ html[data-rahmuldam-theme="dark"] .deck-card-shade {
   opacity: 0.85;
 }
 
-.deck-stamp {
-  position: absolute;
-  top: 0.88rem;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.24rem 0.68rem;
-  border-radius: 9999px;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  border: 1.5px solid var(--stamp-color);
-  background: color-mix(in srgb, var(--stamp-color) 14%, var(--surface));
-  color: var(--stamp-color);
-  opacity: 0;
-  transform: scale(0.88);
-  pointer-events: none;
-  transition: opacity 150ms ease, transform 150ms ease;
-  white-space: nowrap;
-}
-
-.deck-stamp-left {
-  right: 0.88rem;
-  --stamp-color: var(--left-color);
-}
-
-.deck-stamp-right {
-  left: 0.88rem;
-  --stamp-color: var(--right-color);
-}
-
-.deck-stamp.is-visible {
-  opacity: 1;
-  transform: scale(1);
-}
-
 .deck-action-bar {
   position: relative;
   z-index: 2;
   width: min(100%, 38rem);
+}
+
+.deck-arena .mfdpm-btn-left {
+  --btn-color: var(--left-color);
+}
+
+.deck-arena .mfdpm-btn-right {
+  --btn-color: var(--right-color);
 }
 
 .deck-arena[data-active-quad] .mfdpm-btn {
@@ -3037,8 +3058,10 @@ html[data-rahmuldam-theme="dark"] .deck-card-shade {
 }
 
 .deck-controls-outer {
+  display: flex;
+  justify-content: center;
   width: 100%;
-  margin-top: 0.1rem;
+  margin-top: 0.2rem;
 }
 
 .deck-card.anim-pop {
@@ -3429,9 +3452,9 @@ html[data-rahmuldam-theme="dark"] .deck-card-shade {
   }
 
   .deck-arena {
-    padding: 2.15rem 0.75rem 0.95rem;
+    padding: 2.15rem 0.75rem 1.05rem;
     border-radius: 20px;
-    gap: 0.95rem;
+    gap: 1.45rem;
   }
 
   .arena-corner-tl,
@@ -3451,13 +3474,13 @@ html[data-rahmuldam-theme="dark"] .deck-card-shade {
 
   .arena-corner-bl,
   .arena-corner-br {
-    bottom: 5.55rem;
+    bottom: 6.4rem;
   }
 
   .deck-stage {
     width: min(100%, 19.5rem);
     height: 12.2rem;
-    margin: 0.25rem 0 1.05rem;
+    margin: 0.25rem 0 0.5rem;
   }
 
   .deck-card {
