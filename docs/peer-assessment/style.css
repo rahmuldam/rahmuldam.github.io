@@ -2661,56 +2661,195 @@ textarea {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* === TD-3 CARD STACK (OPSI 2: COMPACT STACK + SHADE + STAMPS + DRAG PHYSICS) === */
+.deck-td3-root {
+  display: grid;
+  justify-items: center;
+  gap: 1.05rem;
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
 .deck-stage {
   position: relative;
-  display: grid;
-  padding-bottom: 24px;
+  isolation: isolate;
+  width: min(100%, 28rem);
+  height: 14.5rem;
+  margin-bottom: 1.35rem;
+  --lift: 0;
 }
 
 .deck-card {
-  grid-area: 1 / 1;
-  position: relative;
-  z-index: 3;
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
   background: var(--surface);
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius);
-  padding: 1.25rem 1.25rem 1.15rem;
-  box-shadow: var(--shadow);
-  transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 680ms cubic-bezier(0.22, 1, 0.36, 1);
+  border: 1px solid var(--border-strong);
+  padding: 1.3rem 1.35rem 1.1rem;
+  box-shadow: var(--shadow-resting);
+  transform-origin: 50% 100%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+}
+
+.deck-card-front {
+  z-index: 3;
+  cursor: grab;
+  transition: transform 420ms var(--ease-spring), opacity 300ms var(--ease-standard), box-shadow 200ms var(--ease-standard);
+}
+
+.deck-card-front[data-dragging="true"] {
+  cursor: grabbing;
+  box-shadow: var(--shadow-floating);
+  transition: none;
+}
+
+.deck-card-front[data-flying="true"] {
+  box-shadow: var(--shadow-floating);
+  pointer-events: none;
 }
 
 .deck-card-behind {
   pointer-events: none;
   user-select: none;
+  transition: transform 640ms var(--ease-standard), opacity 640ms var(--ease-standard);
 }
 
 .deck-card-behind-1 {
   z-index: 2;
-  transform: translateY(11px) scale(0.965);
-  opacity: 0.72;
+  transform: translateY(calc(12px * (1 - var(--lift, 0) * 0.45))) scale(calc(0.95 + var(--lift, 0) * 0.025));
+  opacity: 1;
 }
 
 .deck-card-behind-1.promoting {
   transform: translateY(0) scale(1);
-  opacity: 1;
 }
 
 .deck-card-behind-2 {
   z-index: 1;
-  transform: translateY(22px) scale(0.93);
-  opacity: 0.42;
+  transform: translateY(calc(24px * (1 - var(--lift, 0) * 0.25))) scale(calc(0.90 + var(--lift, 0) * 0.025));
+  opacity: 1;
+}
+
+.deck-card-behind-2.promoting-2 {
+  transform: translateY(12px) scale(0.95);
+}
+
+.deck-card-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(15, 23, 42, 0.045);
+  pointer-events: none;
+  transition: opacity 640ms var(--ease-standard);
+}
+
+html[data-rahmuldam-theme="dark"] .deck-card-shade {
+  background: rgba(0, 0, 0, 0.30);
+}
+
+.deck-card-behind-1.promoting .deck-card-shade {
+  opacity: 0;
+}
+
+.deck-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.deck-card-title {
+  margin: 0.35rem 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--text);
+}
+
+.deck-drag-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.deck-drag-hint-mid {
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.deck-stamp {
+  position: absolute;
+  top: 0.88rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.68rem;
+  border-radius: 9999px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1.5px solid var(--stamp-color);
+  background: color-mix(in srgb, var(--stamp-color) 14%, var(--surface));
+  color: var(--stamp-color);
+  opacity: 0;
+  transform: scale(0.88);
+  pointer-events: none;
+  transition: opacity 150ms ease, transform 150ms ease;
+  white-space: nowrap;
+}
+
+.deck-stamp-left {
+  right: 0.88rem;
+  --stamp-color: var(--left-color);
+}
+
+.deck-stamp-right {
+  left: 0.88rem;
+  --stamp-color: var(--right-color);
+}
+
+.deck-stamp.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.deck-action-bar {
+  width: min(100%, 38rem);
 }
 
 .deck-card.anim-pop {
   animation: deckPopIn 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.deck-card.anim-swipe-left {
-  animation: deckSwipeLeft 780ms cubic-bezier(0.22, 0.85, 0.25, 1) forwards;
+.deck-card.anim-fly-left-strong {
+  animation: deckFlyLeftStrong 740ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.deck-card.anim-swipe-right {
-  animation: deckSwipeRight 780ms cubic-bezier(0.22, 0.85, 0.25, 1) forwards;
+.deck-card.anim-fly-left-soft {
+  animation: deckFlyLeftSoft 740ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.deck-card.anim-fly-right-soft {
+  animation: deckFlyRightSoft 740ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.deck-card.anim-fly-right-strong {
+  animation: deckFlyRightStrong 740ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .deck-card.anim-return-left {
@@ -2732,63 +2871,53 @@ textarea {
   }
 }
 
-@keyframes deckSwipeLeft {
-  0% {
-    opacity: 1;
-    transform: translateX(0) rotate(0);
-  }
-  26% {
-    opacity: 1;
-    transform: translateX(10px) rotate(1deg);
-  }
-  65% {
-    opacity: 0.65;
-    transform: translateX(-56%) rotate(-3.5deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(-110%) rotate(-6deg);
-  }
+@keyframes deckFlyLeftStrong {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  25% { opacity: 1; transform: translate(-28%, -8px) rotate(-4deg); }
+  65% { opacity: 0.92; transform: translate(-86%, -22px) rotate(-9deg); }
+  100% { opacity: 0; transform: translate(-135%, -32px) rotate(-12deg); }
 }
 
-@keyframes deckSwipeRight {
-  0% {
-    opacity: 1;
-    transform: translateX(0) rotate(0);
-  }
-  26% {
-    opacity: 1;
-    transform: translateX(-10px) rotate(-1deg);
-  }
-  65% {
-    opacity: 0.65;
-    transform: translateX(56%) rotate(3.5deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(110%) rotate(6deg);
-  }
+@keyframes deckFlyLeftSoft {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  25% { opacity: 1; transform: translate(-24%, -5px) rotate(-2.5deg); }
+  65% { opacity: 0.92; transform: translate(-78%, -14px) rotate(-5.5deg); }
+  100% { opacity: 0; transform: translate(-125%, -20px) rotate(-7.5deg); }
+}
+
+@keyframes deckFlyRightSoft {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  25% { opacity: 1; transform: translate(24%, -5px) rotate(2.5deg); }
+  65% { opacity: 0.92; transform: translate(78%, -14px) rotate(5.5deg); }
+  100% { opacity: 0; transform: translate(125%, -20px) rotate(7.5deg); }
+}
+
+@keyframes deckFlyRightStrong {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  25% { opacity: 1; transform: translate(28%, -8px) rotate(4deg); }
+  65% { opacity: 0.92; transform: translate(86%, -22px) rotate(9deg); }
+  100% { opacity: 0; transform: translate(135%, -32px) rotate(12deg); }
 }
 
 @keyframes deckReturnLeft {
   from {
     opacity: 0;
-    transform: translateX(-95%) rotate(-6deg);
+    transform: translate(-105%, -18px) rotate(-8deg);
   }
   to {
     opacity: 1;
-    transform: translateX(0) rotate(0);
+    transform: translate(0, 0) rotate(0deg);
   }
 }
 
 @keyframes deckReturnRight {
   from {
     opacity: 0;
-    transform: translateX(95%) rotate(6deg);
+    transform: translate(105%, -18px) rotate(8deg);
   }
   to {
     opacity: 1;
-    transform: translateX(0) rotate(0);
+    transform: translate(0, 0) rotate(0deg);
   }
 }
 
@@ -2873,8 +3002,10 @@ textarea {
 
 @media (prefers-reduced-motion: reduce) {
   .deck-card.anim-pop,
-  .deck-card.anim-swipe-left,
-  .deck-card.anim-swipe-right,
+  .deck-card.anim-fly-left-strong,
+  .deck-card.anim-fly-left-soft,
+  .deck-card.anim-fly-right-soft,
+  .deck-card.anim-fly-right-strong,
   .deck-card.anim-return-left,
   .deck-card.anim-return-right {
     animation: none;
@@ -3086,6 +3217,24 @@ textarea {
 
   .mfdpm-side-name {
     font-size: 0.98rem;
+  }
+
+  .deck-stage {
+    width: 100%;
+    height: 13.5rem;
+  }
+
+  .deck-card {
+    padding: 1.05rem 1rem 0.95rem;
+    border-radius: 18px;
+  }
+
+  .deck-card-title {
+    font-size: 1.02rem;
+  }
+
+  .deck-drag-hint-mid {
+    display: none;
   }
 
   .bars-active-card {

@@ -3688,39 +3688,57 @@
           if (!cardObj) return "";
           return `
             <article class="deck-card deck-card-behind ${tierClass}" aria-hidden="true">
-              <div class="item-header">
+              <div class="deck-card-top">
                 <span class="item-code">${escapeHtml(cardObj.code)}</span>
-                <h3 class="item-title">${cardObj.title}</h3>
               </div>
-              <div class="mfdpm-choices">
-                ${renderButtons(cardObj, true)}
+              <h3 class="deck-card-title">${cardObj.title}</h3>
+              <div class="deck-drag-hint">
+                <span>&larr; ${escapeHtml(shortLeft)}</span>
+                <span class="deck-drag-hint-mid">Geser kartu atau pilih tombol</span>
+                <span>${escapeHtml(shortRight)} &rarr;</span>
               </div>
+              <div class="deck-card-shade" aria-hidden="true"></div>
             </article>
           `;
         };
 
+        const curVal = activeCard.getVal();
+        const initLeftStamp = curVal !== null && curVal >= 2 ? `${ptsLabelMap[curVal]} · ${shortLeft}` : "";
+        const initRightStamp = curVal !== null && curVal <= 1 ? `${ptsLabelMap[curVal]} · ${shortRight}` : "";
+
         stageHtml = `
-          <div class="deck-stage">
-            ${renderPreviewCard(nextCard2, "deck-card-behind-2")}
-            ${renderPreviewCard(nextCard1, "deck-card-behind-1")}
-            <article class="deck-card deck-card-front ${enterAnimClass}" id="active-deck-card">
-              <div class="item-header">
-                <span class="item-code">${escapeHtml(activeCard.code)}</span>
-                <h3 class="item-title">${activeCard.title}</h3>
-              </div>
+          <div class="deck-td3-root">
+            <div class="deck-stage" id="deck-stage">
+              ${renderPreviewCard(nextCard2, "deck-card-behind-2")}
+              ${renderPreviewCard(nextCard1, "deck-card-behind-1")}
+              <article class="deck-card deck-card-front ${enterAnimClass}" id="active-deck-card">
+                <span class="deck-stamp deck-stamp-left ${initLeftStamp ? "is-visible" : ""}" id="deck-stamp-left">${escapeHtml(initLeftStamp)}</span>
+                <span class="deck-stamp deck-stamp-right ${initRightStamp ? "is-visible" : ""}" id="deck-stamp-right">${escapeHtml(initRightStamp)}</span>
+                <div class="deck-card-top">
+                  <span class="item-code">${escapeHtml(activeCard.code)}</span>
+                </div>
+                <h3 class="deck-card-title">${activeCard.title}</h3>
+                <div class="deck-drag-hint">
+                  <span>&larr; ${escapeHtml(shortLeft)}</span>
+                  <span class="deck-drag-hint-mid">Geser kartu atau pilih tombol</span>
+                  <span>${escapeHtml(shortRight)} &rarr;</span>
+                </div>
+              </article>
+            </div>
+            <div class="deck-action-bar" id="deck-action-bar">
               <div class="mfdpm-choices" role="group" aria-label="Pembagian 3 poin untuk ${escapeHtml(activeCard.plainTitle || activeCard.code)}">
                 ${renderButtons(activeCard)}
               </div>
               <div class="item-error-msg hidden" id="deck-active-err">
                 Pilih salah satu pembagian poin untuk ${escapeHtml(activeCard.code)}.
               </div>
-            </article>
-          </div>
-          <div class="deck-controls">
-            <button type="button" id="btn-deck-undo" class="btn btn-secondary btn-small" ${safeIdx === 0 ? "disabled" : ""}>
-              &#8634; Urungkan / Sebelumnya
-            </button>
-            <span class="deck-counter">Kartu ${visPos} dari ${visibleCards.length}</span>
+              <div class="deck-controls">
+                <button type="button" id="btn-deck-undo" class="btn btn-secondary btn-small" ${safeIdx === 0 ? "disabled" : ""}>
+                  &#8634; Urungkan / Sebelumnya
+                </button>
+                <span class="deck-counter">Kartu ${visPos} dari ${visibleCards.length}</span>
+              </div>
+            </div>
           </div>
         `;
       }
@@ -3820,6 +3838,104 @@
     }
 
     let isAnimating = false;
+    const stampForCat = (catY) => {
+      if (catY >= 2) return { side: "left", text: `${ptsLabelMap[catY]} · ${shortLeft}` };
+      return { side: "right", text: `${ptsLabelMap[catY]} · ${shortRight}` };
+    };
+
+    const advanceAfterFlight = () => {
+      if (ds.editingFromDone && cards.every((c) => c.getVal() !== null)) {
+        ds.editingFromDone = false;
+        ds.idx = cards.length;
+        render();
+        return;
+      }
+      ds.editingFromDone = false;
+      const nextUnanswered = cards.findIndex((c, idx) => idx > ds.idx && c.getVal() === null);
+      if (nextUnanswered !== -1) {
+        ds.idx = nextUnanswered;
+      } else if (ds.idx < cards.length - 1 && !cards.every((c) => c.getVal() !== null)) {
+        ds.idx = cards.findIndex((c) => c.getVal() === null);
+      } else {
+        ds.idx = ds.idx + 1;
+      }
+      render();
+    };
+
+    const commitDeckDecision = (cardObj, catY, dragInfo) => {
+      if (isAnimating) return;
+      cardObj.setVal(catY);
+      ds.lastSwipeDir[cardObj.id] = catY >= 2 ? "left" : "right";
+      ds.enterAnim = "pop";
+
+      const actionScope = document.getElementById("deck-action-bar") || appRoot;
+      actionScope.querySelectorAll(`[data-deck-card="${CSS.escape(cardObj.id)}"][data-deck-cat]`).forEach((b) => {
+        const sel = Number(b.dataset.deckCat) === catY;
+        b.classList.toggle("selected", sel);
+        b.setAttribute("aria-pressed", sel ? "true" : "false");
+      });
+      const err = document.getElementById("deck-active-err");
+      if (err) err.classList.add("hidden");
+
+      const nextRatio = computeScoreRatio();
+      const barL = document.getElementById("mfdpm-bar-left");
+      const barR = document.getElementById("mfdpm-bar-right");
+      if (barL) barL.style.width = `${nextRatio.leftPct.toFixed(1)}%`;
+      if (barR) barR.style.width = `${nextRatio.rightPct.toFixed(1)}%`;
+
+      const activeCardEl = document.getElementById("active-deck-card");
+      if (!activeCardEl) return;
+
+      isAnimating = true;
+      const st = stampForCat(catY);
+      const stampLeft = document.getElementById("deck-stamp-left");
+      const stampRight = document.getElementById("deck-stamp-right");
+      if (stampLeft) {
+        stampLeft.textContent = st.side === "left" ? st.text : "";
+        stampLeft.classList.toggle("is-visible", st.side === "left");
+      }
+      if (stampRight) {
+        stampRight.textContent = st.side === "right" ? st.text : "";
+        stampRight.classList.toggle("is-visible", st.side === "right");
+      }
+
+      const stageEl = document.getElementById("deck-stage");
+      if (stageEl) stageEl.style.setProperty("--lift", "1");
+      const behind1 = appRoot.querySelector(".deck-card-behind-1");
+      const behind2 = appRoot.querySelector(".deck-card-behind-2");
+      if (behind1) behind1.classList.add("promoting");
+      if (behind2) behind2.classList.add("promoting-2");
+
+      activeCardEl.setAttribute("data-flying", "true");
+      activeCardEl.classList.remove("anim-pop", "anim-return-left", "anim-return-right");
+
+      if (dragInfo) {
+        const dir = catY >= 2 ? -1 : 1;
+        const strong = catY === 3 || catY === 0;
+        const reach = (activeCardEl.offsetWidth || 340) * 1.35;
+        const endX = dir * reach;
+        const endY = dragInfo.ry - (strong ? 28 : 16);
+        const endRot = dir * (strong ? 11 : 6);
+        activeCardEl.style.transition = "transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease 180ms";
+        requestAnimationFrame(() => {
+          activeCardEl.style.transform = `translate(${endX}px, ${endY}px) rotate(${endRot}deg)`;
+          activeCardEl.style.opacity = "0";
+        });
+        setTimeout(advanceAfterFlight, 500);
+      } else {
+        const flyClass =
+          catY === 3
+            ? "anim-fly-left-strong"
+            : catY === 2
+            ? "anim-fly-left-soft"
+            : catY === 1
+            ? "anim-fly-right-soft"
+            : "anim-fly-right-strong";
+        activeCardEl.classList.add(flyClass);
+        setTimeout(advanceAfterFlight, 720);
+      }
+    };
+
     appRoot.querySelectorAll("[data-deck-cat]").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (isAnimating) return;
@@ -3827,11 +3943,11 @@
         const catY = Number(btn.dataset.deckCat);
         const cardObj = cards.find((c) => c.id === cardId);
         if (!cardObj) return;
-        cardObj.setVal(catY);
-        ds.lastSwipeDir[cardId] = catY >= 2 ? "left" : "right";
-        ds.enterAnim = "pop";
 
         if (ds.listMode) {
+          cardObj.setVal(catY);
+          ds.lastSwipeDir[cardId] = catY >= 2 ? "left" : "right";
+          ds.enterAnim = "pop";
           const listCard = document.getElementById(`deck-list-card-${cardId}`);
           if (listCard) {
             listCard.classList.remove("item-invalid");
@@ -3848,44 +3964,127 @@
           return;
         }
 
-        const activeCardEl = document.getElementById("active-deck-card");
-        if (activeCardEl) {
-          activeCardEl.querySelectorAll("[data-deck-cat]").forEach((b) => {
-            const sel = Number(b.dataset.deckCat) === catY;
-            b.classList.toggle("selected", sel);
-            b.setAttribute("aria-pressed", sel ? "true" : "false");
-          });
-          const nextRatio = computeScoreRatio();
-          const barL = document.getElementById("mfdpm-bar-left");
-          const barR = document.getElementById("mfdpm-bar-right");
-          if (barL) barL.style.width = `${nextRatio.leftPct.toFixed(1)}%`;
-          if (barR) barR.style.width = `${nextRatio.rightPct.toFixed(1)}%`;
-          isAnimating = true;
-          activeCardEl.classList.remove("anim-pop", "anim-return-left", "anim-return-right");
-          activeCardEl.classList.add(catY >= 2 ? "anim-swipe-left" : "anim-swipe-right");
-          const behind1 = appRoot.querySelector(".deck-card-behind-1");
-          if (behind1) behind1.classList.add("promoting");
-          setTimeout(() => {
-            if (ds.editingFromDone && cards.every((c) => c.getVal() !== null)) {
-              ds.editingFromDone = false;
-              ds.idx = cards.length;
-              render();
-              return;
-            }
-            ds.editingFromDone = false;
-            const nextUnanswered = cards.findIndex((c, idx) => idx > ds.idx && c.getVal() === null);
-            if (nextUnanswered !== -1) {
-              ds.idx = nextUnanswered;
-            } else if (ds.idx < cards.length - 1 && !cards.every((c) => c.getVal() !== null)) {
-              ds.idx = cards.findIndex((c) => c.getVal() === null);
-            } else {
-              ds.idx = ds.idx + 1;
-            }
-            render();
-          }, 740);
-        }
+        commitDeckDecision(cardObj, catY, null);
       });
     });
+
+    // Opsi 2: Live TD-3 pointer drag & flick physics on active card
+    if (!ds.listMode) {
+      const activeCardEl = document.getElementById("active-deck-card");
+      const stageEl = document.getElementById("deck-stage");
+      const stampLeft = document.getElementById("deck-stamp-left");
+      const stampRight = document.getElementById("deck-stamp-right");
+      const activeCardObj = cards[ds.idx];
+
+      if (activeCardEl && activeCardObj) {
+        let dragState = null;
+        const resistY = (rawY) => {
+          const abs = Math.abs(rawY);
+          const free = 36;
+          const stretch = 90;
+          if (abs <= free) return rawY;
+          return Math.sign(rawY) * (free + (1 - 1 / (((abs - free) * 0.55) / stretch + 1)) * stretch);
+        };
+        const catForDx = (dx) => {
+          if (dx <= -105) return 3;
+          if (dx <= -32) return 2;
+          if (dx >= 105) return 0;
+          if (dx >= 32) return 1;
+          return null;
+        };
+
+        activeCardEl.addEventListener("pointerdown", (e) => {
+          if (isAnimating || e.button > 0) return;
+          dragState = {
+            id: e.pointerId,
+            sx: e.clientX,
+            sy: e.clientY,
+            dx: 0,
+            ry: 0,
+            samples: [{ t: performance.now(), x: e.clientX }]
+          };
+          activeCardEl.setPointerCapture(e.pointerId);
+          activeCardEl.setAttribute("data-dragging", "true");
+          activeCardEl.classList.remove("anim-pop", "anim-return-left", "anim-return-right");
+        });
+
+        activeCardEl.addEventListener("pointermove", (e) => {
+          if (!dragState || e.pointerId !== dragState.id || isAnimating) return;
+          const dx = e.clientX - dragState.sx;
+          const ry = resistY(e.clientY - dragState.sy);
+          dragState.dx = dx;
+          dragState.ry = ry;
+          const now = performance.now();
+          dragState.samples.push({ t: now, x: e.clientX });
+          if (dragState.samples.length > 6) dragState.samples.shift();
+
+          const rot = dx * 0.055;
+          activeCardEl.style.transform = `translate(${dx}px, ${ry}px) rotate(${rot.toFixed(2)}deg)`;
+          if (stageEl) {
+            const lift = Math.min(1, Math.hypot(dx, ry * 0.5) / 140);
+            stageEl.style.setProperty("--lift", lift.toFixed(3));
+          }
+
+          const previewCat = catForDx(dx);
+          if (stampLeft) {
+            const showL = previewCat !== null && previewCat >= 2;
+            stampLeft.textContent = showL ? `${ptsLabelMap[previewCat]} · ${shortLeft}` : "";
+            stampLeft.classList.toggle("is-visible", showL);
+          }
+          if (stampRight) {
+            const showR = previewCat !== null && previewCat <= 1;
+            stampRight.textContent = showR ? `${ptsLabelMap[previewCat]} · ${shortRight}` : "";
+            stampRight.classList.toggle("is-visible", showR);
+          }
+        });
+
+        const endDrag = (e, cancelled) => {
+          if (!dragState || e.pointerId !== dragState.id) return;
+          const cur = dragState;
+          dragState = null;
+          activeCardEl.removeAttribute("data-dragging");
+          try {
+            if (activeCardEl.hasPointerCapture(e.pointerId)) {
+              activeCardEl.releasePointerCapture(e.pointerId);
+            }
+          } catch (err) {}
+
+          const now = performance.now();
+          const recent = cur.samples.filter((s) => now - s.t <= 80);
+          let vx = 0;
+          if (recent.length >= 2) {
+            const dt = (recent[recent.length - 1].t - recent[0].t) / 1000;
+            if (dt > 0) vx = (recent[recent.length - 1].x - recent[0].x) / dt;
+          }
+
+          const commitCat = !cancelled && (Math.abs(cur.dx) >= 56 || (Math.abs(vx) > 450 && Math.abs(cur.dx) > 22))
+            ? catForDx(cur.dx !== 0 ? cur.dx : vx)
+            : null;
+
+          if (commitCat !== null) {
+            commitDeckDecision(activeCardObj, commitCat, { dx: cur.dx, ry: cur.ry });
+          } else {
+            activeCardEl.style.transition = "";
+            activeCardEl.style.transform = "";
+            if (stageEl) stageEl.style.setProperty("--lift", "0");
+            const curV = activeCardObj.getVal();
+            if (stampLeft) {
+              const showL = curV !== null && curV >= 2;
+              stampLeft.textContent = showL ? `${ptsLabelMap[curV]} · ${shortLeft}` : "";
+              stampLeft.classList.toggle("is-visible", showL);
+            }
+            if (stampRight) {
+              const showR = curV !== null && curV <= 1;
+              stampRight.textContent = showR ? `${ptsLabelMap[curV]} · ${shortRight}` : "";
+              stampRight.classList.toggle("is-visible", showR);
+            }
+          }
+        };
+
+        activeCardEl.addEventListener("pointerup", (e) => endDrag(e, false));
+        activeCardEl.addEventListener("pointercancel", (e) => endDrag(e, true));
+      }
+    }
 
     document.getElementById("btn-prev").addEventListener("click", () => {
       goToStep(currentStepIndex - 1);
