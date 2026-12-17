@@ -2057,11 +2057,11 @@
         </div>
 
         <div class="consent-section" id="card-research-consent">
-          <h3 class="intro-heading" style="margin-bottom: 0.4rem;">${svgIcon("shield")}<span>Persetujuan Etik Riset (Opsional &amp; Sukarela)</span></h3>
+          <h3 class="intro-heading" style="margin-bottom: 0.4rem;">${svgIcon("shield")}<span>Persetujuan Penggunaan Data Penelitian (<em>Informed Consent</em>)</span></h3>
           <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">
             Jika diizinkan, data respons Anda yang telah <strong>dianonimkan</strong> akan digunakan untuk kepentingan penelitian psikometrika dan pengembangan instrumen penilaian sejawat. Pilihan Anda bersifat <strong>sukarela</strong> dan <strong>tidak memengaruhi nilai mata kuliah</strong>. Apakah Anda mengizinkan?
           </p>
-          <div class="consent-choice-grid" role="radiogroup" aria-label="Persetujuan Etik Riset">
+          <div class="consent-choice-grid" role="radiogroup" aria-label="Persetujuan Penggunaan Data Penelitian (Informed Consent)">
             <label class="consent-choice-card ${state.researchConsent === "Ya" ? "selected" : ""}">
               <input type="radio" name="intro_research_consent" value="Ya" ${state.researchConsent === "Ya" ? "checked" : ""} />
               <span><strong>Ya, saya menyetujui</strong> data teranonim saya digunakan untuk riset psikometrika.</span>
@@ -2072,7 +2072,7 @@
             </label>
           </div>
           <div class="item-error-msg hidden" id="err-research-consent">
-            Mohon pilih salah satu opsi persetujuan etik di atas untuk melanjutkan (keduanya tetap dapat melanjutkan pengisian).
+            Mohon pilih salah satu opsi persetujuan penggunaan data penelitian di atas untuk melanjutkan (keduanya tetap dapat melanjutkan pengisian).
           </div>
         </div>
 
