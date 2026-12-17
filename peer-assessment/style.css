@@ -3457,9 +3457,9 @@ html[data-rahmuldam-theme="dark"] .deck-card .item-code {
   }
 
   .deck-arena {
-    padding: 2.15rem 0.75rem 1.05rem;
+    padding: 2rem 0.7rem 0.95rem;
     border-radius: 20px;
-    gap: 2.15rem;
+    gap: 1.35rem;
   }
 
   .arena-corner-tl,
@@ -3479,22 +3479,29 @@ html[data-rahmuldam-theme="dark"] .deck-card .item-code {
 
   .arena-corner-bl,
   .arena-corner-br {
-    bottom: 5.45rem;
+    bottom: 5.5rem;
   }
 
   .deck-stage {
-    width: min(100%, 19.5rem);
-    height: 12.2rem;
-    margin: 0.25rem 0 0.5rem;
+    width: min(82%, 15.8rem);
+    height: 10.6rem;
+    margin: 0.3rem 0 1.55rem;
   }
 
   .deck-card {
-    padding: 1.05rem 1rem 0.95rem;
-    border-radius: 18px;
+    padding: 0.85rem 0.9rem 0.72rem;
+    border-radius: 17px;
   }
 
   .deck-card-title {
-    font-size: 1.02rem;
+    font-size: 0.94rem;
+    line-height: 1.32;
+    margin: 0.25rem 0;
+  }
+
+  .deck-drag-hint {
+    font-size: 0.68rem;
+    padding-top: 0.42rem;
   }
 
   .deck-drag-hint-mid {

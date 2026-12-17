@@ -3375,6 +3375,12 @@
       });
     });
 
+    const renderKeepScroll = () => {
+      const keepY = window.scrollY;
+      render();
+      window.scrollTo(0, keepY);
+    };
+
     appRoot.querySelectorAll("[data-csa-nav]").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (!isListMode && stages[safeIdx]) {
@@ -3382,7 +3388,7 @@
         }
         setActiveIdx(Number(btn.dataset.csaNav));
         setListMode(false);
-        render();
+        renderKeepScroll();
       });
     });
 
@@ -3394,21 +3400,15 @@
           commitStageZeros(stages[safeIdx].id);
         }
         setListMode(nextListMode);
-        render();
+        renderKeepScroll();
       });
     });
-
-    const scrollCsaToolbar = () => {
-      const tb = appRoot.querySelector(".csa-toolbar");
-      if (tb) tb.scrollIntoView({ behavior: "smooth", block: "start" });
-    };
 
     document.getElementById("btn-prev").addEventListener("click", () => {
       if (isFocusedMulti && safeIdx > 0) {
         commitStageZeros(stages[safeIdx].id);
         setActiveIdx(safeIdx - 1);
-        render();
-        scrollCsaToolbar();
+        renderKeepScroll();
         return;
       }
       goToStep(currentStepIndex - 1);
@@ -3434,8 +3434,7 @@
         }
         commitStageZeros(curSt.id);
         setActiveIdx(safeIdx + 1);
-        render();
-        scrollCsaToolbar();
+        renderKeepScroll();
         return;
       }
 
