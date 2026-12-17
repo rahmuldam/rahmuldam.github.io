@@ -18,7 +18,8 @@
       { name: "biru", color: "#4582ec" },
       { name: "teal", color: "#148a8a" },
       { name: "ungu", color: "#7652b5" },
-      { name: "jingga", color: "#c66722" }
+      { name: "jingga", color: "#c66722" },
+      { name: "merah", color: "#e11d48" }
     ];
     const themeKey = "rahmuldam-theme";
     const accentKey = "rahmuldam-accent-index";
@@ -133,11 +134,11 @@
   const MEMBER_COLOR_POOL = [
     { group: "teal", color: "#10b981" },
     { group: "jingga", color: "#f59e0b" },
-    { group: "rose", color: "#e11d48" },
+    { group: "merah", color: "#e11d48" },
     { group: "biru", color: "#3b82f6" },
     { group: "ungu", color: "#8b5cf6" },
     { group: "cyan", color: "#0891b2" },
-    { group: "pink", color: "#db2777" }
+    { group: "merah", color: "#db2777" }
   ];
 
   function getSelfColor() {
@@ -2235,7 +2236,7 @@
           <div class="item-note-box" id="note-box-${escapeHtml(entry.id)}">
             <div class="item-note-head">
               <label for="note-input-${escapeHtml(entry.id)}">
-                Catatan khusus butir ${escapeHtml(entry.code)} <span class="note-req-hint">(wajib diisi; klik &ldquo;(-)&rdquo; jika tidak ada)</span>
+                Catatan khusus butir ${escapeHtml(entry.code)}. <span class="note-req-hint">Klik &ldquo;(-)&rdquo; jika tidak ada</span>
               </label>
               <div class="item-note-actions">
                 <button
@@ -2254,7 +2255,7 @@
               id="note-input-${escapeHtml(entry.id)}"
               ${noteAttr}
               rows="2"
-              placeholder="Tuliskan catatan khusus jika ada hal yang ingin disampaikan atau tidak tertangkap oleh rubrik pada butir ini, atau klik '(-)'."
+              placeholder="Tuliskan catatan khusus atau yang tidak tertangkap oleh rubrik pada butir ini tentang rekan Anda tersebut. Klik '(-)' jika tidak ada."
             >${escapeHtml(entry.note)}</textarea>
             <div class="item-error-msg hidden" id="err-note-${escapeHtml(entry.id)}">
               Tuliskan catatan khusus atau klik tombol '(-)' untuk butir ${escapeHtml(entry.code)}.
