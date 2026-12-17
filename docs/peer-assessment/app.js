@@ -358,6 +358,22 @@
     return "";
   }
 
+  // === ARC UI MODULE 2 HELPER: SEGMENTED CONTROL INDICATOR ===
+  function positionSegmentedIndicator(segEl) {
+    if (!segEl) return;
+    const indicator = segEl.querySelector(".arc-seg-indicator");
+    const activeBtn = segEl.querySelector('.arc-seg-btn[aria-pressed="true"], .arc-seg-btn[aria-selected="true"]');
+    if (!indicator || !activeBtn) return;
+    indicator.style.width = `${activeBtn.offsetWidth}px`;
+    indicator.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+  }
+
+  function initAllSegmentedControls() {
+    requestAnimationFrame(() => {
+      document.querySelectorAll(".arc-segmented").forEach(positionSegmentedIndicator);
+    });
+  }
+
   function getAc1PeerIndex(totalPeers) {
     return totalPeers >= 2 ? 2 : 1;
   }
@@ -2028,19 +2044,25 @@
 
         <div class="intro-section">
           <h3 class="intro-heading">${svgIcon("route")}<span>Penilaian berlangsung dalam 2 tahap:</span></h3>
-          <div class="stage-flow-vertical" aria-label="Peta 2 tahap pengisian">
-            <div class="stage-flow-card">
-              <div class="stage-map-kicker">Tahap 1 · Kasus Fiktif</div>
-              <div class="stage-map-title">${vignettes.length} Profil Kasus Fiktif</div>
-              <p class="stage-map-desc">Menilai ${vignetteNames}.</p>
-            </div>
-            <div class="stage-arrow-down" aria-hidden="true">&#8595;</div>
-            <div class="stage-flow-card">
-              <div class="stage-map-kicker">Tahap 2 · Kelompok Anda</div>
-              <div class="stage-map-title">Anggota Kelompok (${peers.length + 1} Orang)</div>
-              <p class="stage-map-desc">Menilai ${peers.map(escapeHtml).join(", ")} &amp; diri sendiri.</p>
-            </div>
-          </div>
+          <ol class="arc-timeline" aria-label="Peta 2 tahap pengisian">
+            <li class="arc-timeline-item is-primary">
+              <span class="arc-timeline-marker" aria-hidden="true">1</span>
+              <span class="arc-timeline-line" aria-hidden="true"></span>
+              <div class="arc-timeline-card">
+                <div class="stage-map-kicker">Tahap 1 · Kasus Fiktif</div>
+                <div class="stage-map-title">${vignettes.length} Profil Kasus Fiktif</div>
+                <p class="stage-map-desc">Menilai ${vignetteNames}.</p>
+              </div>
+            </li>
+            <li class="arc-timeline-item">
+              <span class="arc-timeline-marker" aria-hidden="true">2</span>
+              <div class="arc-timeline-card">
+                <div class="stage-map-kicker">Tahap 2 · Kelompok Anda</div>
+                <div class="stage-map-title">Anggota Kelompok (${peers.length + 1} Orang)</div>
+                <p class="stage-map-desc">Menilai ${peers.map(escapeHtml).join(", ")} &amp; diri sendiri.</p>
+              </div>
+            </li>
+          </ol>
         </div>
 
         <div class="intro-section">
@@ -2985,7 +3007,7 @@
         return `
           <button
             type="button"
-            class="vig-tab-btn ${isActive ? "active" : ""}"
+            class="arc-seg-btn ${isActive ? "active" : ""}"
             data-vig-tab="${escapeHtml(v.id)}"
             aria-selected="${isActive ? "true" : "false"}"
           >
@@ -3016,7 +3038,8 @@
           </button>
         </div>
         <div class="vignette-story-body ${vigRefCollapsed ? "hidden" : ""}" id="vig-ref-body">
-          <div class="vig-tabs" role="tablist" aria-label="Pilih tokoh profil kasus">
+          <div class="vig-tabs arc-segmented" role="tablist" aria-label="Pilih tokoh profil kasus">
+            <span class="arc-seg-indicator" aria-hidden="true"></span>
             ${tabsHtml}
           </div>
           ${panelsHtml}
@@ -3034,6 +3057,7 @@
         body.classList.toggle("hidden", vigRefCollapsed);
         btn.setAttribute("aria-expanded", String(!vigRefCollapsed));
         btn.textContent = vigRefCollapsed ? "Lihat Cerita Kasus" : "Sembunyikan Cerita Kasus";
+        if (!vigRefCollapsed) initAllSegmentedControls();
       });
     }
 
@@ -3046,11 +3070,13 @@
           b.classList.toggle("active", act);
           b.setAttribute("aria-selected", act ? "true" : "false");
         });
+        positionSegmentedIndicator(tabBtn.closest(".arc-segmented"));
         appRoot.querySelectorAll("[data-vig-panel]").forEach((p) => {
           p.classList.toggle("hidden", p.dataset.vigPanel !== targetVigId);
         });
       });
     });
+    initAllSegmentedControls();
   }
 
   // --- SHARED CSA BOARD (FOCUSED STAGE TABS + SLIDERS + +SISA + SEGMENTED BAR) ---
@@ -3191,7 +3217,7 @@
               </div>
               <span class="csa-status-pill ${badge.cls}" id="csa-status-${escapeHtml(st.id)}">${escapeHtml(badge.text)}</span>
             </div>
-            <div class="csa-dist-bar" aria-hidden="true">${segsHtml}</div>
+            <div class="csa-dist-bar ${ev.remaining < 0 ? "csa-dist-bar-over" : ""}" id="csa-bar-${escapeHtml(st.id)}" aria-hidden="true">${segsHtml}</div>
             <div class="csa-member-list">
               ${rowsHtml}
             </div>
@@ -3225,9 +3251,11 @@
         <div class="csa-stage-nav" aria-label="Pilih ${escapeHtml(unitLabel.toLowerCase())} distribusi poin">${navPillsHtml}</div>
         <div class="csa-toolbar-right">
           ${isFocusedMulti ? `<span class="deck-counter">${escapeHtml(unitLabel)} ${safeIdx + 1}/${stages.length}</span>` : ""}
-          <button type="button" id="btn-csa-toggle-mode" class="btn btn-secondary btn-small">
-            ${isListMode ? `Mode Fokus (1 ${escapeHtml(unitLabel)})` : `Lihat Semua ${escapeHtml(unitLabel)}`}
-          </button>
+          <div class="arc-segmented" role="group" aria-label="Mode tampilan distribusi poin">
+            <span class="arc-seg-indicator" aria-hidden="true"></span>
+            <button type="button" class="arc-seg-btn" data-csa-mode="focus" aria-pressed="${!isListMode ? "true" : "false"}">Fokus</button>
+            <button type="button" class="arc-seg-btn" data-csa-mode="all" aria-pressed="${isListMode ? "true" : "false"}">Semua ${escapeHtml(unitLabel)}</button>
+          </div>
         </div>
       </div>
       ${cardsHtml}
@@ -3239,6 +3267,7 @@
     `;
 
     if (onBindExtra) onBindExtra();
+    initAllSegmentedControls();
 
     const refreshStageDom = (stageId) => {
       const ev = evaluateStage(stageId);
@@ -3247,6 +3276,12 @@
       if (pill) {
         pill.className = `csa-status-pill ${badge.cls}`;
         pill.textContent = badge.text;
+        void pill.offsetWidth;
+        pill.classList.add("arc-num-pop");
+      }
+      const bar = document.getElementById(`csa-bar-${stageId}`);
+      if (bar) {
+        bar.classList.toggle("csa-dist-bar-over", ev.remaining < 0);
       }
       const card = document.getElementById(`csa-card-${stageId}`);
       const err = document.getElementById(`csa-err-${stageId}`);
@@ -3340,16 +3375,17 @@
       });
     });
 
-    const btnToggleMode = document.getElementById("btn-csa-toggle-mode");
-    if (btnToggleMode) {
-      btnToggleMode.addEventListener("click", () => {
+    appRoot.querySelectorAll("[data-csa-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextListMode = btn.dataset.csaMode === "all";
+        if (nextListMode === isListMode) return;
         if (!isListMode && stages[safeIdx]) {
           commitStageZeros(stages[safeIdx].id);
         }
-        setListMode(!isListMode);
+        setListMode(nextListMode);
         render();
       });
-    }
+    });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
       if (isFocusedMulti && safeIdx > 0) {
@@ -3578,7 +3614,11 @@
       mainAreaHtml = `
         <div class="deck-topbar">
           <span class="deck-counter">${visibleCards.filter((c) => c.getVal() !== null).length} / ${visibleCards.length} terisi</span>
-          <button type="button" id="btn-deck-toggle-mode" class="btn btn-secondary btn-small">Mode Tumpukan Kartu</button>
+          <div class="arc-segmented" role="group" aria-label="Mode tampilan perbandingan">
+            <span class="arc-seg-indicator" aria-hidden="true"></span>
+            <button type="button" class="arc-seg-btn" data-deck-mode="deck" aria-pressed="false">Mode Kartu</button>
+            <button type="button" class="arc-seg-btn" data-deck-mode="list" aria-pressed="true">Lihat Semua</button>
+          </div>
         </div>
         ${cardsHtml}
       `;
@@ -3676,7 +3716,11 @@
         <div class="deck-wrapper">
           <div class="deck-topbar">
             <div class="deck-dots" aria-label="Navigasi kartu perbandingan">${dotsHtml}</div>
-            <button type="button" id="btn-deck-toggle-mode" class="btn btn-secondary btn-small">Lihat Semua Kartu</button>
+            <div class="arc-segmented" role="group" aria-label="Mode tampilan perbandingan">
+              <span class="arc-seg-indicator" aria-hidden="true"></span>
+              <button type="button" class="arc-seg-btn" data-deck-mode="deck" aria-pressed="true">Mode Kartu</button>
+              <button type="button" class="arc-seg-btn" data-deck-mode="list" aria-pressed="false">Lihat Semua</button>
+            </div>
           </div>
           ${stageHtml}
         </div>
@@ -3725,14 +3769,16 @@
     `;
 
     if (onBindExtra) onBindExtra();
+    initAllSegmentedControls();
 
-    const btnToggleMode = document.getElementById("btn-deck-toggle-mode");
-    if (btnToggleMode) {
-      btnToggleMode.addEventListener("click", () => {
-        ds.listMode = !ds.listMode;
+    appRoot.querySelectorAll("[data-deck-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextListMode = btn.dataset.deckMode === "list";
+        if (nextListMode === ds.listMode) return;
+        ds.listMode = nextListMode;
         render();
       });
-    }
+    });
 
     appRoot.querySelectorAll("[data-deck-jump]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -3929,12 +3975,17 @@
       return false;
     });
 
-    const seqChipsHtml = activeBlocks
+    const seqTimelineHtml = activeBlocks
       .map(
-        (blk, i) =>
-          `<span class="seq-chip"><span class="seq-chip-num">${i + 1}</span><span>${getBlockLabel(blk)}</span></span>`
+        (blk, i) => `
+          <li class="arc-timeline-item ${i === 0 ? "is-primary" : ""}">
+            <span class="arc-timeline-marker" aria-hidden="true">${i + 1}</span>
+            <span class="arc-timeline-line" aria-hidden="true"></span>
+            <span class="arc-timeline-chip">${getBlockLabel(blk)}</span>
+          </li>
+        `
       )
-      .join('<span class="seq-arrow" aria-hidden="true">&rarr;</span>');
+      .join("");
 
     appRoot.innerHTML = `
       <section class="card hero-card">
@@ -3946,7 +3997,7 @@
 
         <div class="transition-order-block">
           <strong>Urutan Bagian:</strong>
-          <div class="seq-chips">${seqChipsHtml}</div>
+          <ol class="arc-timeline arc-timeline-compact" style="margin-top:0.55rem;">${seqTimelineHtml}</ol>
         </div>
 
         <div class="actions-bar">
@@ -4940,7 +4991,15 @@
 
         ${emailStatusHtml}
 
-        <h3>Ringkasan Pengiriman</h3>
+        <div class="summary-header-row">
+          <h3>Ringkasan Pengiriman</h3>
+          <button type="button" id="btn-copy-receipt" class="arc-copy-btn" data-copy-state="idle">
+            <span class="arc-copy-glyph" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15c-1.1 0-2-.9-2-2V5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2"/></svg>
+            </span>
+            <span id="copy-receipt-label">Salin Bukti</span>
+          </button>
+        </div>
         <dl class="identity-meta-list" style="margin-bottom: 1rem;">
           <div class="identity-meta-row"><dt>Kelas</dt><dd>${escapeHtml(p.classLabel)}</dd></div>
           <div class="identity-meta-row"><dt>Kelompok</dt><dd>${escapeHtml(p.kelompok)}</dd></div>
@@ -4986,6 +5045,62 @@
         }
       </section>
     `;
+
+    const btnCopyReceipt = document.getElementById("btn-copy-receipt");
+    if (btnCopyReceipt) {
+      let copyTimer = null;
+      btnCopyReceipt.addEventListener("click", async () => {
+        const lines = [
+          "Bukti Pengiriman Peer Assessment",
+          `Kelas: ${p.classLabel}`,
+          `Kelompok: ${p.kelompok}`,
+          `Penilai: ${p.penilai}`,
+          rec.email ? `Email: ${rec.email}` : null,
+          `Waktu Mulai: ${rec.startedAt}`,
+          `Waktu Tercatat: ${rec.timestamp}`,
+          `Durasi Pengisian: ${formatDuration(rec.durasiDetik)}`,
+          rec.submissionId ? `ID Kiriman: ${rec.submissionId}` : null
+        ].filter(Boolean).join("\n");
+        let ok = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(lines);
+            ok = true;
+          }
+        } catch (err) {
+          ok = false;
+        }
+        if (!ok) {
+          const ta = document.createElement("textarea");
+          ta.value = lines;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            ok = document.execCommand("copy");
+          } catch (e) {
+            ok = false;
+          }
+          document.body.removeChild(ta);
+        }
+        const glyph = btnCopyReceipt.querySelector(".arc-copy-glyph");
+        const lbl = document.getElementById("copy-receipt-label");
+        btnCopyReceipt.dataset.copyState = ok ? "copied" : "error";
+        if (lbl) lbl.textContent = ok ? "Tersalin" : "Gagal";
+        if (glyph && ok) {
+          glyph.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="arc-copy-tick" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+        }
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => {
+          btnCopyReceipt.dataset.copyState = "idle";
+          if (lbl) lbl.textContent = "Salin Bukti";
+          if (glyph) {
+            glyph.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15c-1.1 0-2-.9-2-2V5c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2"/></svg>';
+          }
+        }, 1800);
+      });
+    }
 
     const btnDownload = document.getElementById("btn-download-json");
     if (btnDownload) {
