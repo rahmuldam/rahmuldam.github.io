@@ -3398,12 +3398,17 @@
       });
     });
 
+    const scrollCsaToolbar = () => {
+      const tb = appRoot.querySelector(".csa-toolbar");
+      if (tb) tb.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
     document.getElementById("btn-prev").addEventListener("click", () => {
       if (isFocusedMulti && safeIdx > 0) {
         commitStageZeros(stages[safeIdx].id);
         setActiveIdx(safeIdx - 1);
         render();
-        scrollToTop();
+        scrollCsaToolbar();
         return;
       }
       goToStep(currentStepIndex - 1);
@@ -3430,7 +3435,7 @@
         commitStageZeros(curSt.id);
         setActiveIdx(safeIdx + 1);
         render();
-        scrollToTop();
+        scrollCsaToolbar();
         return;
       }
 
@@ -4161,7 +4166,7 @@
         </div>
       `,
       refHtml: renderVignetteRefCardHtml(cls, [pair.leftId, pair.rightId], false),
-      infoHtml: `Bagikan <strong>3 poin</strong> antara kedua tokoh kasus (tanpa seri, tanpa menilai diri sendiri). Klik tombol untuk lanjut ke kartu berikutnya.`,
+      infoHtml: `Bagikan <strong>3 poin</strong> antara kedua tokoh kasus (tanpa nilai seri, tanpa menilai diri sendiri). Tarik kartu ke sudut atau klik tombol skor untuk lanjut ke kartu berikutnya.`,
       nextLabel,
       onBindExtra: bindVignetteRefToggle
     });
@@ -4500,7 +4505,7 @@
         </div>
       `,
       refHtml: "",
-      infoHtml: `Bagikan <strong>3 poin</strong> antara kedua anggota (tanpa nilai seri; jika berdekatan pilih <strong>2–1</strong> atau <strong>1–2</strong>). Klik tombol untuk lanjut ke kartu berikutnya.`,
+      infoHtml: `Bagikan <strong>3 poin</strong> antara kedua anggota (tanpa nilai seri). Tarik kartu ke sudut atau klik tombol skor untuk lanjut ke kartu berikutnya.`,
       nextLabel,
       onBindExtra: null
     });
