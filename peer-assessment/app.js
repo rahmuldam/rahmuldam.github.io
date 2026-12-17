@@ -3708,36 +3708,47 @@
 
         stageHtml = `
           <div class="deck-td3-root">
-            <div class="deck-stage" id="deck-stage">
-              ${renderPreviewCard(nextCard2, "deck-card-behind-2")}
-              ${renderPreviewCard(nextCard1, "deck-card-behind-1")}
-              <article class="deck-card deck-card-front ${enterAnimClass}" id="active-deck-card">
-                <span class="deck-stamp deck-stamp-left ${initLeftStamp ? "is-visible" : ""}" id="deck-stamp-left">${escapeHtml(initLeftStamp)}</span>
-                <span class="deck-stamp deck-stamp-right ${initRightStamp ? "is-visible" : ""}" id="deck-stamp-right">${escapeHtml(initRightStamp)}</span>
-                <div class="deck-card-top">
-                  <span class="item-code">${escapeHtml(activeCard.code)}</span>
+            <div class="deck-arena" id="deck-arena">
+              <div class="arena-glow arena-glow-tl" aria-hidden="true"></div>
+              <div class="arena-glow arena-glow-bl" aria-hidden="true"></div>
+              <div class="arena-glow arena-glow-tr" aria-hidden="true"></div>
+              <div class="arena-glow arena-glow-br" aria-hidden="true"></div>
+              <span class="arena-corner arena-corner-tl" aria-hidden="true">3&ndash;0</span>
+              <span class="arena-corner arena-corner-bl" aria-hidden="true">2&ndash;1</span>
+              <span class="arena-corner arena-corner-tr" aria-hidden="true">0&ndash;3</span>
+              <span class="arena-corner arena-corner-br" aria-hidden="true">1&ndash;2</span>
+              <div class="deck-stage" id="deck-stage">
+                ${renderPreviewCard(nextCard2, "deck-card-behind-2")}
+                ${renderPreviewCard(nextCard1, "deck-card-behind-1")}
+                <article class="deck-card deck-card-front ${enterAnimClass}" id="active-deck-card" ${curVal !== null ? `data-score-tint="${curVal}"` : ""}>
+                  <div class="deck-card-ratio-bar" aria-hidden="true"></div>
+                  <span class="deck-stamp deck-stamp-left ${initLeftStamp ? "is-visible" : ""}" id="deck-stamp-left">${escapeHtml(initLeftStamp)}</span>
+                  <span class="deck-stamp deck-stamp-right ${initRightStamp ? "is-visible" : ""}" id="deck-stamp-right">${escapeHtml(initRightStamp)}</span>
+                  <div class="deck-card-top">
+                    <span class="item-code">${escapeHtml(activeCard.code)}</span>
+                  </div>
+                  <h3 class="deck-card-title">${activeCard.title}</h3>
+                  <div class="deck-drag-hint">
+                    <span>&larr; ${escapeHtml(shortLeft)}</span>
+                    <span class="deck-drag-hint-mid">Tarik ke sudut atau pilih tombol</span>
+                    <span>${escapeHtml(shortRight)} &rarr;</span>
+                  </div>
+                </article>
+              </div>
+              <div class="deck-action-bar" id="deck-action-bar">
+                <div class="mfdpm-choices" role="group" aria-label="Pembagian 3 poin untuk ${escapeHtml(activeCard.plainTitle || activeCard.code)}">
+                  ${renderButtons(activeCard)}
                 </div>
-                <h3 class="deck-card-title">${activeCard.title}</h3>
-                <div class="deck-drag-hint">
-                  <span>&larr; ${escapeHtml(shortLeft)}</span>
-                  <span class="deck-drag-hint-mid">Geser kartu atau pilih tombol</span>
-                  <span>${escapeHtml(shortRight)} &rarr;</span>
+                <div class="item-error-msg hidden" id="deck-active-err">
+                  Pilih salah satu pembagian poin untuk ${escapeHtml(activeCard.code)}.
                 </div>
-              </article>
+              </div>
             </div>
-            <div class="deck-action-bar" id="deck-action-bar">
-              <div class="mfdpm-choices" role="group" aria-label="Pembagian 3 poin untuk ${escapeHtml(activeCard.plainTitle || activeCard.code)}">
-                ${renderButtons(activeCard)}
-              </div>
-              <div class="item-error-msg hidden" id="deck-active-err">
-                Pilih salah satu pembagian poin untuk ${escapeHtml(activeCard.code)}.
-              </div>
-              <div class="deck-controls">
-                <button type="button" id="btn-deck-undo" class="btn btn-secondary btn-small" ${safeIdx === 0 ? "disabled" : ""}>
-                  &#8634; Urungkan / Sebelumnya
-                </button>
-                <span class="deck-counter">Kartu ${visPos} dari ${visibleCards.length}</span>
-              </div>
+            <div class="deck-controls deck-controls-outer">
+              <button type="button" id="btn-deck-undo" class="btn btn-secondary btn-small" ${safeIdx === 0 ? "disabled" : ""}>
+                &#8634; Urungkan / Sebelumnya
+              </button>
+              <span class="deck-counter">Kartu ${visPos} dari ${visibleCards.length}</span>
             </div>
           </div>
         `;
@@ -3862,6 +3873,31 @@
       render();
     };
 
+    const setArenaQuad = (catY, tintCardEl, savedVal) => {
+      const arenaEl = document.getElementById("deck-arena");
+      const actionScope = document.getElementById("deck-action-bar");
+      if (arenaEl) {
+        if (catY === null || catY === undefined) {
+          arenaEl.removeAttribute("data-active-quad");
+        } else {
+          arenaEl.setAttribute("data-active-quad", String(catY));
+        }
+      }
+      if (actionScope) {
+        actionScope.querySelectorAll("[data-deck-cat]").forEach((b) => {
+          b.classList.toggle("quad-active", catY !== null && Number(b.dataset.deckCat) === catY);
+        });
+      }
+      if (tintCardEl) {
+        const eff = catY !== null && catY !== undefined ? catY : savedVal;
+        if (eff !== null && eff !== undefined) {
+          tintCardEl.setAttribute("data-score-tint", String(eff));
+        } else {
+          tintCardEl.removeAttribute("data-score-tint");
+        }
+      }
+    };
+
     const commitDeckDecision = (cardObj, catY, dragInfo) => {
       if (isAnimating) return;
       cardObj.setVal(catY);
@@ -3887,6 +3923,8 @@
       if (!activeCardEl) return;
 
       isAnimating = true;
+      setArenaQuad(catY, activeCardEl, catY);
+
       const st = stampForCat(catY);
       const stampLeft = document.getElementById("deck-stamp-left");
       const stampRight = document.getElementById("deck-stamp-right");
@@ -3911,17 +3949,17 @@
 
       if (dragInfo) {
         const dir = catY >= 2 ? -1 : 1;
-        const strong = catY === 3 || catY === 0;
-        const reach = (activeCardEl.offsetWidth || 340) * 1.35;
+        const isTop = catY === 3 || catY === 0;
+        const reach = (activeCardEl.offsetWidth || 320) * 1.32;
         const endX = dir * reach;
-        const endY = dragInfo.ry - (strong ? 28 : 16);
-        const endRot = dir * (strong ? 11 : 6);
-        activeCardEl.style.transition = "transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease 180ms";
+        const endY = dragInfo.ry + (isTop ? -58 : 42);
+        const endRot = dir * (isTop ? 12 : 7);
+        activeCardEl.style.transition = "transform 540ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease 200ms";
         requestAnimationFrame(() => {
           activeCardEl.style.transform = `translate(${endX}px, ${endY}px) rotate(${endRot}deg)`;
           activeCardEl.style.opacity = "0";
         });
-        setTimeout(advanceAfterFlight, 500);
+        setTimeout(advanceAfterFlight, 520);
       } else {
         const flyClass =
           catY === 3
@@ -3937,6 +3975,21 @@
     };
 
     appRoot.querySelectorAll("[data-deck-cat]").forEach((btn) => {
+      if (!ds.listMode) {
+        btn.addEventListener("pointerenter", () => {
+          if (isAnimating) return;
+          const activeCardEl = document.getElementById("active-deck-card");
+          const activeObj = cards[ds.idx];
+          setArenaQuad(Number(btn.dataset.deckCat), activeCardEl, activeObj ? activeObj.getVal() : null);
+        });
+        btn.addEventListener("pointerleave", () => {
+          if (isAnimating) return;
+          const activeCardEl = document.getElementById("active-deck-card");
+          const activeObj = cards[ds.idx];
+          setArenaQuad(null, activeCardEl, activeObj ? activeObj.getVal() : null);
+        });
+      }
+
       btn.addEventListener("click", () => {
         if (isAnimating) return;
         const cardId = btn.dataset.deckCard;
@@ -3968,7 +4021,7 @@
       });
     });
 
-    // Opsi 2: Live TD-3 pointer drag & flick physics on active card
+    // Opsi 2: 4-Quadrant Drag & Flick Physics (Top-Left 3-0, Bottom-Left 2-1, Bottom-Right 1-2, Top-Right 0-3)
     if (!ds.listMode) {
       const activeCardEl = document.getElementById("active-deck-card");
       const stageEl = document.getElementById("deck-stage");
@@ -3980,17 +4033,15 @@
         let dragState = null;
         const resistY = (rawY) => {
           const abs = Math.abs(rawY);
-          const free = 36;
-          const stretch = 90;
+          const free = 72;
+          const stretch = 110;
           if (abs <= free) return rawY;
           return Math.sign(rawY) * (free + (1 - 1 / (((abs - free) * 0.55) / stretch + 1)) * stretch);
         };
-        const catForDx = (dx) => {
-          if (dx <= -105) return 3;
-          if (dx <= -32) return 2;
-          if (dx >= 105) return 0;
-          if (dx >= 32) return 1;
-          return null;
+        const catForOffset = (dx, dy) => {
+          if (Math.abs(dx) < 28) return null;
+          if (dx < 0) return dy < 0 ? 3 : 2;
+          return dy < 0 ? 0 : 1;
         };
 
         activeCardEl.addEventListener("pointerdown", (e) => {
@@ -4021,11 +4072,12 @@
           const rot = dx * 0.055;
           activeCardEl.style.transform = `translate(${dx}px, ${ry}px) rotate(${rot.toFixed(2)}deg)`;
           if (stageEl) {
-            const lift = Math.min(1, Math.hypot(dx, ry * 0.5) / 140);
+            const lift = Math.min(1, Math.hypot(dx, ry * 0.6) / 130);
             stageEl.style.setProperty("--lift", lift.toFixed(3));
           }
 
-          const previewCat = catForDx(dx);
+          const previewCat = catForOffset(dx, ry);
+          setArenaQuad(previewCat, activeCardEl, activeCardObj.getVal());
           if (stampLeft) {
             const showL = previewCat !== null && previewCat >= 2;
             stampLeft.textContent = showL ? `${ptsLabelMap[previewCat]} · ${shortLeft}` : "";
@@ -4057,8 +4109,10 @@
             if (dt > 0) vx = (recent[recent.length - 1].x - recent[0].x) / dt;
           }
 
-          const commitCat = !cancelled && (Math.abs(cur.dx) >= 56 || (Math.abs(vx) > 450 && Math.abs(cur.dx) > 22))
-            ? catForDx(cur.dx !== 0 ? cur.dx : vx)
+          const distOk = Math.hypot(cur.dx, cur.ry) >= 54 && Math.abs(cur.dx) >= 28;
+          const flickOk = Math.abs(vx) > 420 && Math.abs(cur.dx) >= 20;
+          const commitCat = !cancelled && (distOk || flickOk)
+            ? catForOffset(cur.dx !== 0 ? cur.dx : vx, cur.ry)
             : null;
 
           if (commitCat !== null) {
@@ -4068,6 +4122,7 @@
             activeCardEl.style.transform = "";
             if (stageEl) stageEl.style.setProperty("--lift", "0");
             const curV = activeCardObj.getVal();
+            setArenaQuad(null, activeCardEl, curV);
             if (stampLeft) {
               const showL = curV !== null && curV >= 2;
               stampLeft.textContent = showL ? `${ptsLabelMap[curV]} · ${shortLeft}` : "";
