@@ -164,6 +164,7 @@
       // Attention checker responses (silent flags, never mixed into item/MF-DPM scores)
       attentionChecks: {
         ac1: null,
+        ac1Note: "",
         ac2: null
       },
       // Vignette CSA (30 poin per klaster K1-K3, tanpa diri sendiri)
@@ -186,10 +187,6 @@
   // DOM references
   const appRoot = document.getElementById("app-root");
   const progressWrapper = document.getElementById("progress-wrapper");
-  const progressStepLabel = document.getElementById("progress-step-label");
-  const progressFraction = document.getElementById("progress-fraction");
-  const progressFill = document.getElementById("progress-fill");
-  const progressBarRole = document.getElementById("progress-bar-role");
   const phasePills = document.getElementById("phase-pills");
   const btnResetDraft = document.getElementById("btn-reset-draft");
 
@@ -333,9 +330,22 @@
 
   function setAcChoice(key, val) {
     if (!state.attentionChecks || typeof state.attentionChecks !== "object") {
-      state.attentionChecks = { ac1: null, ac2: null };
+      state.attentionChecks = { ac1: null, ac1Note: "", ac2: null };
     }
     state.attentionChecks[key] = val;
+    saveDraft();
+  }
+
+  function getAc1Note() {
+    if (!state.attentionChecks || typeof state.attentionChecks !== "object") return "";
+    return String(state.attentionChecks.ac1Note || "");
+  }
+
+  function setAc1Note(text) {
+    if (!state.attentionChecks || typeof state.attentionChecks !== "object") {
+      state.attentionChecks = { ac1: null, ac1Note: "", ac2: null };
+    }
+    state.attentionChecks.ac1Note = text;
     saveDraft();
   }
 
@@ -540,27 +550,30 @@
     const total = getCsaTotalPoints(activeCls);
     const allowEqualSplit = Boolean(activeCls && activeCls.csa && activeCls.csa.allowEqualSplit);
 
-    let allFilled = true;
+    let filledCount = 0;
     let sum = 0;
-    const vals = [];
+    const effectiveVals = [];
     members.forEach((m) => {
       const v = getCsaValue(itemId, m);
-      if (v === null) {
-        allFilled = false;
-      } else {
+      if (v !== null) {
+        filledCount += 1;
         sum += v;
-        vals.push(v);
+        effectiveVals.push(v);
+      } else {
+        effectiveVals.push(0);
       }
     });
 
+    const allFilled = filledCount === members.length;
+    const zeroImpliedValid = filledCount > 0 && sum === total;
     const remaining = total - sum;
     const isEqualSplit =
-      allFilled &&
+      (allFilled || zeroImpliedValid) &&
       members.length >= 2 &&
       sum === total &&
-      vals.every((v) => v === vals[0]);
+      effectiveVals.every((v) => v === effectiveVals[0]);
 
-    if (!allFilled) {
+    if (!allFilled && !zeroImpliedValid) {
       return {
         complete: false,
         sum,
@@ -593,7 +606,7 @@
         remaining: 0,
         isEqualSplit: true,
         ok: false,
-        message: `Tidak boleh sama rata (${vals[0]} untuk semua anggota). Berikan perbedaan minimal 1 poin.`
+        message: `Tidak boleh sama rata (${effectiveVals[0]} untuk semua anggota). Berikan perbedaan minimal 1 poin.`
       };
     }
     return {
@@ -663,27 +676,30 @@
     const total = getVigCsaTotalPoints(activeCls);
     const allowEqualSplit = Boolean(activeCls && activeCls.csa && activeCls.csa.allowEqualSplit);
 
-    let allFilled = true;
+    let filledCount = 0;
     let sum = 0;
-    const vals = [];
+    const effectiveVals = [];
     vignettes.forEach((v) => {
       const val = getVigCsaValue(clusterId, v.id);
-      if (val === null) {
-        allFilled = false;
-      } else {
+      if (val !== null) {
+        filledCount += 1;
         sum += val;
-        vals.push(val);
+        effectiveVals.push(val);
+      } else {
+        effectiveVals.push(0);
       }
     });
 
+    const allFilled = filledCount === vignettes.length;
+    const zeroImpliedValid = filledCount > 0 && sum === total;
     const remaining = total - sum;
     const isEqualSplit =
-      allFilled &&
+      (allFilled || zeroImpliedValid) &&
       vignettes.length >= 2 &&
       sum === total &&
-      vals.every((v) => v === vals[0]);
+      effectiveVals.every((v) => v === effectiveVals[0]);
 
-    if (!allFilled) {
+    if (!allFilled && !zeroImpliedValid) {
       return {
         complete: false,
         sum,
@@ -716,7 +732,7 @@
         remaining: 0,
         isEqualSplit: true,
         ok: false,
-        message: `Tidak boleh sama rata (${vals[0]} untuk semua tokoh kasus). Berikan perbedaan minimal 1 poin.`
+        message: `Tidak boleh sama rata (${effectiveVals[0]} untuk semua tokoh kasus). Berikan perbedaan minimal 1 poin.`
       };
     }
     return {
@@ -876,7 +892,7 @@
   }
 
   function getBlockLabel(blockCode) {
-    if (blockCode === "A") return "Rubrik Perilaku &amp; Bintang (Rekan &amp; Diri Sendiri)";
+    if (blockCode === "A") return "Rubrik Perilaku &amp; Bintang";
     if (blockCode === "B") return "Distribusi Poin Kelompok";
     if (blockCode === "C") return "Perbandingan Berpasangan 3 Poin";
     return "";
@@ -1260,7 +1276,7 @@
       }
     }
     if (indexInPhase && totalPeers && indexInPhase === getAc1PeerIndex(totalPeers)) {
-      if (getAcChoice("ac1") === null) return false;
+      if (getAcChoice("ac1") === null || getAc1Note().trim().length === 0) return false;
     }
     return true;
   }
@@ -1286,11 +1302,6 @@
 
     progressWrapper.classList.remove("hidden");
     const step = steps[currentStepIndex];
-    const pct = Math.round((currentStepIndex / (steps.length - 1)) * 100);
-    progressStepLabel.textContent = step ? step.label : "";
-    progressFraction.textContent = `Bagian ${currentStepIndex + 1} / ${steps.length} (${pct}%)`;
-    progressFill.style.width = `${pct}%`;
-    progressBarRole.setAttribute("aria-valuenow", String(pct));
 
     const csaOn = isCsaEnabled(cls) && getCsaMembers().length >= 2;
     const mfdpmOn = isMfdpmEnabled(cls) && state.mfdpmPairs.length > 0;
@@ -1412,12 +1423,14 @@
 
     let bodyHtml = `
       <section class="card hero-card">
-        <h2>1. Pilih Kelas &amp; Identitas Penilai</h2>
+        <h2>Pilih Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
           ${
             !cls || liveAuth
-              ? "Pilih mata kuliah dan kelas, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
-              : "Mode Pratinjau Lokal: Pilih mata kuliah dan kelas, masukkan kode akses dari dosen, lalu pilih kelompok dan nama contoh untuk melihat pratinjau alur formulir."
+              ? hasSections
+                ? "Pilih mata kuliah dan kelas, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
+                : "Pilih mata kuliah, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
+              : "Mode Pratinjau Lokal: Pilih mata kuliah, masukkan kode akses dari dosen, lalu pilih kelompok dan nama contoh untuk melihat pratinjau alur formulir."
           }
         </p>
 
@@ -1918,9 +1931,9 @@
 
     const itemsSummaryHtml = items
       .map(
-        (item) => `
+        (item, idx) => `
         <div class="intro-item-pill">
-          <code>${escapeHtml(item.id)}</code>
+          <span class="process-badge process-badge-${idx % 4}">${escapeHtml(item.id)}</span>
           <span>${item.title}</span>
         </div>
       `
@@ -1932,30 +1945,34 @@
         <h2>Pengantar</h2>
 
         <div class="intro-section">
-          <h3>Apa itu <em>Peer Assessment</em></h3>
+          <h3 class="intro-heading">${svgIcon("info")}<span>Apa itu <em>Peer Assessment</em></span></h3>
           <p>
             <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang ${escapeHtml(projectLabel)} selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
           </p>
         </div>
 
         <div class="intro-section">
-          <h3>${items.length} Tahapan ${escapeHtml(stageTopic)} yang Akan Dinilai</h3>
-          <div class="intro-stages-list">
-            ${itemsSummaryHtml}
+          <h3 class="intro-heading">${svgIcon("list")}<span>${items.length} Proses ${escapeHtml(stageTopic)} yang Akan Dinilai</span></h3>
+          <div class="intro-process-card">
+            <div class="intro-stages-list">
+              ${itemsSummaryHtml}
+            </div>
           </div>
-          <p class="intro-footnote">Panduan pengisian tiap metode akan tampil pada halaman pengisiannya.</p>
+          <p class="intro-format-note">
+            Penilaian setiap anggota kelompok pada proses-proses di atas akan dilakukan dengan <strong>4 format</strong>, yaitu <strong>Rubrik Perilaku (0–3)</strong>, <strong>Penilaian Umum (0–5 Bintang)</strong>, <strong>Distribusi Poin Kelompok</strong>, dan <strong>Perbandingan Berpasangan (3 Poin)</strong>. <em>Panduan pengisian tiap metode akan tampil pada halaman pengisiannya.</em>
+          </p>
         </div>
 
         <div class="intro-section">
-          <h3>Penilaian berlangsung dalam 2 tahap:</h3>
-          <div class="stage-map" aria-label="Peta 2 tahap pengisian">
-            <div class="stage-map-item">
+          <h3 class="intro-heading">${svgIcon("route")}<span>Penilaian berlangsung dalam 2 tahap:</span></h3>
+          <div class="stage-flow-vertical" aria-label="Peta 2 tahap pengisian">
+            <div class="stage-flow-card">
               <div class="stage-map-kicker">Tahap 1 · Kasus Fiktif</div>
               <div class="stage-map-title">${vignettes.length} Profil Kasus Fiktif</div>
-              <p class="stage-map-desc">Menilai ${vignetteNames} (tanpa diri sendiri).</p>
+              <p class="stage-map-desc">Menilai ${vignetteNames}.</p>
             </div>
-            <div class="stage-map-arrow" aria-hidden="true">&rarr;</div>
-            <div class="stage-map-item">
+            <div class="stage-arrow-down" aria-hidden="true">&#8595;</div>
+            <div class="stage-flow-card">
               <div class="stage-map-kicker">Tahap 2 · Kelompok Anda</div>
               <div class="stage-map-title">Anggota Kelompok (${peers.length + 1} Orang)</div>
               <p class="stage-map-desc">Menilai ${peers.map(escapeHtml).join(", ")} &amp; diri sendiri.</p>
@@ -1963,24 +1980,28 @@
           </div>
         </div>
 
-        <div class="intro-section intro-accent-note">
-          <h3>Mengapa ada ${vignettes.length} profil kasus fiktif?</h3>
-          <p>
-            Sebelum menilai kelompok Anda sendiri, seluruh mahasiswa di kelas akan menilai ${vignettes.length} tokoh fiktif yang sama (${vignetteNames}) pada seluruh format penilaian&mdash;tanpa menilai diri sendiri. Bagian ini berfungsi sebagai acuan bersama antar mahasiswa antar kelompok, sekaligus untuk membiasakan penilai dengan cara pengisian setiap metode sebelum menilai rekan sekelompoknya di mata kuliah ini. Tidak ada jawaban &ldquo;hafalan&rdquo;&mdash;nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka.
-          </p>
+        <div class="intro-section">
+          <div class="intro-callout intro-callout-accent">
+            <h3 class="intro-heading">${svgIcon("users")}<span>Mengapa ada ${vignettes.length} profil kasus fiktif?</span></h3>
+            <p>
+              Bagian ini berfungsi sebagai acuan bersama antar mahasiswa antar kelompok, sekaligus untuk membiasakan penilai dengan cara pengisian setiap metode sebelum menilai rekan sekelompoknya di mata kuliah ini. Tidak ada jawaban &ldquo;hafalan&rdquo;&mdash;nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka.
+            </p>
+          </div>
         </div>
 
-        <div class="intro-section intro-confidential-strip">
-          <div class="intro-heading">${svgIcon("shield")}<strong>Kerahasiaan Terjamin</strong></div>
-          <p>
-            Seluruh skor dan catatan hanya diakses oleh dosen pengampu dan tidak dibagikan secara individual kepada rekan sekelompok Anda. Mohon isi secara jujur dan asertif.
-          </p>
+        <div class="intro-section">
+          <div class="intro-callout intro-callout-success">
+            <h3 class="intro-heading">${svgIcon("shield")}<span>Kerahasiaan Terjamin</span></h3>
+            <p>
+              Seluruh skor dan catatan hanya diakses oleh dosen pengampu dan tidak dibagikan secara individual kepada rekan sekelompok Anda. Mohon isi secara jujur dan asertif.
+            </p>
+          </div>
         </div>
 
         <div class="consent-section" id="card-research-consent">
-          <div class="intro-heading" style="margin-bottom: 0.35rem;">${svgIcon("shield")}<strong>Persetujuan Etik Riset (Opsional &amp; Sukarela)</strong></div>
-          <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
-            Data respons Anda yang telah <strong>dianonimkan</strong> berpotensi digunakan untuk kepentingan penelitian psikometrika dan pengembangan instrumen penilaian sejawat. Pilihan Anda bersifat <strong>sukarela</strong> dan <strong>tidak memengaruhi nilai mata kuliah</strong>. Apakah Anda mengizinkan data teranonim Anda digunakan untuk penelitian tersebut?
+          <h3 class="intro-heading" style="margin-bottom: 0.4rem;">${svgIcon("shield")}<span>Persetujuan Etik Riset (Opsional &amp; Sukarela)</span></h3>
+          <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary); line-height: 1.55;">
+            Jika diizinkan, data respons Anda yang telah <strong>dianonimkan</strong> akan digunakan untuk kepentingan penelitian psikometrika dan pengembangan instrumen penilaian sejawat. Pilihan Anda bersifat <strong>sukarela</strong> dan <strong>tidak memengaruhi nilai mata kuliah</strong>. Apakah Anda mengizinkan?
           </p>
           <div class="consent-choice-grid" role="radiogroup" aria-label="Persetujuan Etik Riset">
             <label class="consent-choice-card ${state.researchConsent === "Ya" ? "selected" : ""}">
@@ -2045,6 +2066,8 @@
   // --- ATTENTION CHECKER 1 (BARS / PEER) ---
   function renderAc1CardHtml(badgeCode) {
     const currentVal = getAcChoice("ac1");
+    const ac1NoteVal = getAc1Note();
+    const hasAc1Note = Boolean(ac1NoteVal.trim());
     const acOptions = [
       {
         score: 0,
@@ -2092,13 +2115,7 @@
       })
       .join("");
 
-    const scoreLabels = {
-      0: "Tidak berkontribusi",
-      1: "Kontribusi terbatas",
-      2: "Kontribusi sesuai porsi",
-      3: "Kontribusi melampaui porsi"
-    };
-    const isCollapsed = currentVal !== null && !barsExpandAll;
+    const isCollapsed = currentVal !== null && hasAc1Note && !barsExpandAll;
     const codeText = badgeCode || "B4a";
 
     return `
@@ -2126,6 +2143,36 @@
         <div class="item-error-msg hidden" id="err-ac1">
           Pilih salah satu skor (0–3) untuk butir ${escapeHtml(codeText)}.
         </div>
+        <div class="item-note-section">
+          <div class="item-note-box" id="note-box-ac1">
+            <div class="item-note-head">
+              <label for="note-input-ac1">
+                Catatan khusus butir ${escapeHtml(codeText)} <span class="note-req-hint">(wajib diisi; klik &ldquo;(-)&rdquo; jika tidak ada)</span>
+              </label>
+              <div class="item-note-actions">
+                <button
+                  type="button"
+                  class="btn-note-none ${ac1NoteVal.trim() === "-" ? "active" : ""}"
+                  data-ac1-note-none="1"
+                >(-)</button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-small btn-note-fold ${currentVal !== null && hasAc1Note && !barsExpandAll ? "" : "hidden"}"
+                  data-ac1-note-collapse="1"
+                >Selesai</button>
+              </div>
+            </div>
+            <textarea
+              id="note-input-ac1"
+              data-ac1-note="1"
+              rows="2"
+              placeholder="Tuliskan catatan khusus jika ada, atau klik '(-)' jika tidak ada."
+            >${escapeHtml(ac1NoteVal)}</textarea>
+            <div class="item-error-msg hidden" id="err-note-ac1">
+              Tuliskan catatan khusus atau klik tombol '(-)' untuk butir ${escapeHtml(codeText)}.
+            </div>
+          </div>
+        </div>
       </article>
     `;
   }
@@ -2138,15 +2185,13 @@
     const items = getClassItems(cls);
     const ac1InsertAfterIdx = Math.max(0, Math.floor(items.length / 2) - 1);
 
-    const scaleGuideHtml = `
-      <p class="bars-scale-guide">
-        Setiap butir menggunakan skala perilaku <strong><code>0</code>–<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>); deskripsi tiap opsi adalah <strong>contoh perilaku</strong> untuk membantu Anda menentukan kategori skor yang paling sesuai.
-      </p>
-    `;
-
     const toolbarHtml = `
       <div class="bars-toolbar">
-        <span>Klik skor untuk memilih &mdash; butir terisi otomatis diringkas agar fokus.</span>
+        <span>${
+          withNotes
+            ? "Pilih skor dan isi catatan (atau klik (-)) &mdash; butir terisi otomatis diringkas."
+            : "Klik skor untuk memilih &mdash; butir terisi otomatis diringkas agar fokus."
+        }</span>
         <button type="button" id="btn-toggle-bars-expand" class="btn btn-secondary btn-small">
           ${barsExpandAll ? "Mode Ringkas" : "Buka Semua"}
         </button>
@@ -2192,14 +2237,14 @@
             <div class="item-note-box" id="note-box-${escapeHtml(item.id)}">
               <div class="item-note-head">
                 <label for="note-input-${escapeHtml(item.id)}">
-                  Catatan khusus butir ${escapeHtml(item.id)} <span class="note-req-hint">(wajib diisi; klik &ldquo;Tidak ada (-)&rdquo; jika tidak ada)</span>
+                  Catatan khusus butir ${escapeHtml(item.id)} <span class="note-req-hint">(wajib diisi; klik &ldquo;(-)&rdquo; jika tidak ada)</span>
                 </label>
                 <div class="item-note-actions">
                   <button
                     type="button"
                     class="btn-note-none ${noteVal.trim() === "-" ? "active" : ""}"
                     data-note-none="${escapeHtml(item.id)}"
-                  >Tidak ada (-)</button>
+                  >(-)</button>
                   <button
                     type="button"
                     class="btn btn-secondary btn-small btn-note-fold ${currentVal !== null && hasNote && !barsExpandAll ? "" : "hidden"}"
@@ -2212,10 +2257,10 @@
                 data-note-target="${escapeHtml(targetId)}"
                 data-note-item="${escapeHtml(item.id)}"
                 rows="2"
-                placeholder="Tuliskan catatan khusus jika ada hal yang ingin disampaikan atau tidak tertangkap oleh rubrik pada butir ini, atau klik 'Tidak ada (-)'."
+                placeholder="Tuliskan catatan khusus jika ada hal yang ingin disampaikan atau tidak tertangkap oleh rubrik pada butir ini, atau klik '(-)'."
               >${escapeHtml(noteVal)}</textarea>
               <div class="item-error-msg hidden" id="err-note-${escapeHtml(item.id)}">
-                Tuliskan catatan khusus atau klik tombol 'Tidak ada (-)' untuk butir ${escapeHtml(item.id)}.
+                Tuliskan catatan khusus atau klik tombol '(-)' untuk butir ${escapeHtml(item.id)}.
               </div>
             </div>
           </div>
@@ -2257,7 +2302,7 @@
       return cardHtml;
     }).join("");
 
-    return scaleGuideHtml + toolbarHtml + cardsHtml;
+    return toolbarHtml + cardsHtml;
   }
 
   // --- SHARED GENERAL 4-ASPECT STAR RATING (0-5) ---
@@ -2350,7 +2395,7 @@
     });
     if (includeAc1) {
       total += 1;
-      if (getAcChoice("ac1") !== null) done += 1;
+      if (getAcChoice("ac1") !== null && getAc1Note().trim().length > 0) done += 1;
     }
     if (includeTesis) {
       total += 1;
@@ -2415,7 +2460,8 @@
         setAcChoice("ac1", score);
         const card = document.getElementById("card-ac1");
         if (card) {
-          card.classList.remove("item-invalid");
+          const noteOk = getAc1Note().trim().length > 0;
+          if (noteOk) card.classList.remove("item-invalid");
           const err = document.getElementById("err-ac1");
           if (err) err.classList.add("hidden");
           card.querySelectorAll(".option-card").forEach((lbl) => {
@@ -2423,10 +2469,59 @@
           });
           const cscore = document.getElementById("cscore-ac1");
           if (cscore) cscore.textContent = `Skor ${score}`;
-          if (!barsExpandAll) {
+          const foldBtn = card.querySelector("[data-ac1-note-collapse]");
+          if (foldBtn) foldBtn.classList.toggle("hidden", !noteOk || barsExpandAll);
+          if (!barsExpandAll && noteOk) {
             card.classList.add("collapsed");
           }
         }
+        updatePageProgressPill(targetId, options);
+      });
+    });
+
+    appRoot.querySelectorAll("[data-ac1-note-none]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setAc1Note("-");
+        const ta = document.getElementById("note-input-ac1");
+        if (ta) ta.value = "-";
+        btn.classList.add("active");
+        const errNote = document.getElementById("err-note-ac1");
+        if (errNote) errNote.classList.add("hidden");
+        const card = document.getElementById("card-ac1");
+        const hasScore = getAcChoice("ac1") !== null;
+        if (card && hasScore) {
+          card.classList.remove("item-invalid");
+          if (!barsExpandAll) card.classList.add("collapsed");
+        }
+        const foldBtn = card && card.querySelector("[data-ac1-note-collapse]");
+        if (foldBtn) foldBtn.classList.toggle("hidden", !hasScore || barsExpandAll);
+        updatePageProgressPill(targetId, options);
+      });
+    });
+
+    appRoot.querySelectorAll("[data-ac1-note-collapse]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const card = document.getElementById("card-ac1");
+        if (card && getAcChoice("ac1") !== null && getAc1Note().trim().length > 0) {
+          card.classList.add("collapsed");
+        }
+      });
+    });
+
+    appRoot.querySelectorAll("textarea[data-ac1-note]").forEach((ta) => {
+      ta.addEventListener("input", (e) => {
+        const val = e.target.value;
+        setAc1Note(val);
+        const trimmed = val.trim();
+        const card = document.getElementById("card-ac1");
+        const noneBtn = card && card.querySelector("[data-ac1-note-none]");
+        if (noneBtn) noneBtn.classList.toggle("active", trimmed === "-");
+        const errNote = document.getElementById("err-note-ac1");
+        if (errNote && trimmed.length > 0) errNote.classList.add("hidden");
+        const hasScore = getAcChoice("ac1") !== null;
+        if (card && hasScore && trimmed.length > 0) card.classList.remove("item-invalid");
+        const foldBtn = card && card.querySelector("[data-ac1-note-collapse]");
+        if (foldBtn) foldBtn.classList.toggle("hidden", !(hasScore && trimmed.length > 0) || barsExpandAll);
         updatePageProgressPill(targetId, options);
       });
     });
@@ -2449,7 +2544,7 @@
             card.classList.remove("collapsed");
           } else {
             const hasChecked = Boolean(card.querySelector('input[type="radio"]:checked'));
-            const ta = card.querySelector("textarea[data-note-item]");
+            const ta = card.querySelector("textarea[data-note-item], textarea[data-ac1-note]");
             const noteReady = !ta || ta.value.trim().length > 0;
             if (hasChecked && noteReady) card.classList.add("collapsed");
           }
@@ -2591,9 +2686,16 @@
     if (includeAc1) {
       const acCard = document.getElementById("card-ac1");
       const acErr = document.getElementById("err-ac1");
-      const acOk = getAcChoice("ac1") !== null;
-      if (acCard) acCard.classList.toggle("item-invalid", !acOk);
-      if (acErr) acErr.classList.toggle("hidden", acOk);
+      const acNoteErr = document.getElementById("err-note-ac1");
+      const acScoreOk = getAcChoice("ac1") !== null;
+      const acNoteOk = getAc1Note().trim().length > 0;
+      const acOk = acScoreOk && acNoteOk;
+      if (acCard) {
+        acCard.classList.toggle("item-invalid", !acOk);
+        if (!acOk) acCard.classList.remove("collapsed");
+      }
+      if (acErr) acErr.classList.toggle("hidden", acScoreOk);
+      if (acNoteErr) acNoteErr.classList.toggle("hidden", acNoteOk);
       if (!acOk && !firstMissingEl) firstMissingEl = acCard;
     }
 
@@ -2639,8 +2741,8 @@
       <div class="vignette-sticky" id="vignette-sticky">
         <div class="vignette-sticky-header">
           <div>
-            <span class="vignette-badge">Profil Kasus ${step.indexInPhase} dari ${step.totalInPhase}</span>
-            <h2 class="vignette-sticky-title">${escapeHtml(v.title)}</h2>
+            <span class="vignette-badge">Fiktif &middot; Rubrik &amp; Bintang (${step.indexInPhase}/${step.totalInPhase})</span>
+            <h2 class="vignette-sticky-title">${escapeHtml(v.name)}</h2>
           </div>
           <button type="button" id="btn-toggle-story" class="btn-toggle-story" aria-expanded="${!storyCollapsed}">
             ${storyCollapsed ? "Tampilkan Cerita" : "Sembunyikan Cerita"}
@@ -2651,8 +2753,8 @@
         </div>
       </div>
 
-      <p class="card-lead" style="margin-bottom: 0.9rem;">
-        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap tahap proyek (<code>${escapeHtml(itemRange)}</code>) dan penilaian secara umum (<code>0–5</code> bintang).
+      <p class="instruction-strip">
+        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap proses (<code>${escapeHtml(itemRange)}</code>) menggunakan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>; deskripsi tiap opsi adalah contoh perilaku) dan penilaian secara umum (<code>0&ndash;5</code> bintang).
       </p>
 
       ${renderRubricItemsHtml(v.id, { withNotes: false })}
@@ -2681,24 +2783,6 @@
       storyBody.classList.toggle("hidden", storyCollapsed);
       btnToggle.setAttribute("aria-expanded", String(!storyCollapsed));
       btnToggle.textContent = storyCollapsed ? "Tampilkan Cerita" : "Sembunyikan Cerita";
-    });
-
-    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const catY = Number(btn.dataset.ac2Cat);
-        setAcChoice("ac2", catY);
-        const card = document.getElementById("mfdpm-card-ac2");
-        if (card) {
-          card.classList.remove("item-invalid");
-          const err = document.getElementById("mfdpm-err-ac2");
-          if (err) err.classList.add("hidden");
-          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
-            const sel = Number(b.dataset.ac2Cat) === catY;
-            b.classList.toggle("selected", sel);
-            b.setAttribute("aria-pressed", sel ? "true" : "false");
-          });
-        }
-      });
     });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
@@ -2930,20 +3014,7 @@
           })
           .join("");
 
-        const stageNavFooter =
-          !isListMode && stages.length > 1
-            ? `
-              <div class="csa-stage-footer">
-                <button type="button" class="btn btn-secondary btn-small" id="btn-csa-prev-stage" ${safeIdx === 0 ? "disabled" : ""}>
-                  &larr; Tahap Sebelumnya
-                </button>
-                <span class="deck-counter">Tahap ${safeIdx + 1} dari ${stages.length}</span>
-                <button type="button" class="btn btn-primary btn-small" id="btn-csa-next-stage" ${safeIdx === stages.length - 1 ? "disabled" : ""}>
-                  Tahap Berikutnya &rarr;
-                </button>
-              </div>
-            `
-            : "";
+        const stageNavFooter = "";
 
         return `
           <article class="csa-card" id="csa-card-${escapeHtml(st.id)}">
@@ -2965,23 +3036,39 @@
       })
       .join("");
 
+    const commitStageZeros = (stageId) => {
+      const ev = evaluateStage(stageId);
+      if (!ev.ok) return;
+      targets.forEach((t) => {
+        if (getVal(stageId, t.id) === null) {
+          setVal(stageId, t.id, 0);
+        }
+      });
+    };
+
     const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
+    const isFocusedMulti = !isListMode && stages.length > 1;
+    const prevBtnLabel = isFocusedMulti && safeIdx > 0 ? "&larr; Tahap Sebelumnya" : "&larr; Sebelumnya";
+    const nextBtnLabel = isFocusedMulti && safeIdx < stages.length - 1 ? "Tahap Berikutnya &rarr;" : nextLabel;
 
     appRoot.innerHTML = `
       ${bannerHtml}
       ${refHtml || ""}
-      <div class="alert alert-info" style="margin-bottom: 0.9rem;">${infoHtml}</div>
+      <p class="instruction-strip">${infoHtml}</p>
       <div class="csa-toolbar">
         <div class="csa-stage-nav" aria-label="Pilih tahap distribusi poin">${navPillsHtml}</div>
-        <button type="button" id="btn-csa-toggle-mode" class="btn btn-secondary btn-small">
-          ${isListMode ? "Mode Fokus (1 Tahap)" : "Lihat Semua Tahap"}
-        </button>
+        <div class="csa-toolbar-right">
+          ${isFocusedMulti ? `<span class="deck-counter">Tahap ${safeIdx + 1}/${stages.length}</span>` : ""}
+          <button type="button" id="btn-csa-toggle-mode" class="btn btn-secondary btn-small">
+            ${isListMode ? "Mode Fokus (1 Tahap)" : "Lihat Semua Tahap"}
+          </button>
+        </div>
       </div>
       ${cardsHtml}
       <div id="step-alert" class="alert alert-danger hidden"></div>
       <div class="actions-bar">
-        <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
-        <button type="button" id="btn-next" class="btn btn-primary">${nextLabel}</button>
+        <button type="button" id="btn-prev" class="btn btn-secondary">${prevBtnLabel}</button>
+        <button type="button" id="btn-next" class="btn btn-primary">${nextBtnLabel}</button>
       </div>
     `;
 
@@ -3078,6 +3165,9 @@
 
     appRoot.querySelectorAll("[data-csa-nav]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (!isListMode && stages[safeIdx]) {
+          commitStageZeros(stages[safeIdx].id);
+        }
         setActiveIdx(Number(btn.dataset.csaNav));
         setListMode(false);
         render();
@@ -3087,42 +3177,55 @@
     const btnToggleMode = document.getElementById("btn-csa-toggle-mode");
     if (btnToggleMode) {
       btnToggleMode.addEventListener("click", () => {
+        if (!isListMode && stages[safeIdx]) {
+          commitStageZeros(stages[safeIdx].id);
+        }
         setListMode(!isListMode);
         render();
       });
     }
 
-    const btnPrevSt = document.getElementById("btn-csa-prev-stage");
-    if (btnPrevSt) {
-      btnPrevSt.addEventListener("click", () => {
-        if (safeIdx > 0) {
-          setActiveIdx(safeIdx - 1);
-          render();
-          scrollToTop();
-        }
-      });
-    }
-
-    const btnNextSt = document.getElementById("btn-csa-next-stage");
-    if (btnNextSt) {
-      btnNextSt.addEventListener("click", () => {
-        if (safeIdx < stages.length - 1) {
-          setActiveIdx(safeIdx + 1);
-          render();
-          scrollToTop();
-        }
-      });
-    }
-
     document.getElementById("btn-prev").addEventListener("click", () => {
+      if (isFocusedMulti && safeIdx > 0) {
+        commitStageZeros(stages[safeIdx].id);
+        setActiveIdx(safeIdx - 1);
+        render();
+        scrollToTop();
+        return;
+      }
       goToStep(currentStepIndex - 1);
     });
 
     document.getElementById("btn-next").addEventListener("click", () => {
+      if (isFocusedMulti && safeIdx < stages.length - 1) {
+        const curSt = stages[safeIdx];
+        const ev = evaluateStage(curSt.id);
+        if (!ev.ok) {
+          const card = document.getElementById(`csa-card-${curSt.id}`);
+          const err = document.getElementById(`csa-err-${curSt.id}`);
+          if (card) card.classList.add("item-invalid");
+          if (err) {
+            err.textContent = ev.message;
+            err.classList.remove("hidden");
+          }
+          const alertEl = document.getElementById("step-alert");
+          alertEl.textContent = ev.message;
+          alertEl.classList.remove("hidden");
+          if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        commitStageZeros(curSt.id);
+        setActiveIdx(safeIdx + 1);
+        render();
+        scrollToTop();
+        return;
+      }
+
       let firstMissingIdx = -1;
       let firstMissingEl = null;
       stages.forEach((st, idx) => {
         const ev = evaluateStage(st.id);
+        if (ev.ok) commitStageZeros(st.id);
         if (!ev.ok && firstMissingIdx === -1) firstMissingIdx = idx;
         const card = document.getElementById(`csa-card-${st.id}`);
         const err = document.getElementById(`csa-err-${st.id}`);
@@ -3182,9 +3285,9 @@
       setActiveIdx: (v) => { vigCsaStageIdx = v; },
       bannerHtml: `
         <div class="target-banner">
-          <div class="target-kicker">Tahap 1 — Profil Kasus Fiktif</div>
-          <h2>Distribusi Poin Profil Kasus (${totalPts} Poin per Klaster)</h2>
-          <p class="target-sub">${vignettes.map((v) => escapeHtml(v.name)).join(", ")} &bull; Tanpa menilai diri sendiri &bull; Acuan rata-rata: ${perMember} poin/tokoh</p>
+          <div class="target-kicker">Fiktif &middot; Distribusi Poin</div>
+          <h2>Distribusi ${totalPts} Poin per Klaster</h2>
+          <p class="target-sub">${vignettes.map((v) => escapeHtml(v.name)).join(", ")} &bull; Acuan rata-rata: ${perMember} poin/tokoh</p>
         </div>
       `,
       refHtml: renderVignetteRefCardHtml(cls),
@@ -3214,7 +3317,8 @@
         idx: firstUnanswered === -1 ? cards.length : firstUnanswered,
         listMode: false,
         lastSwipeDir: {},
-        enterAnim: "pop"
+        enterAnim: "pop",
+        editingFromDone: false
       };
     }
     const ds = deckState[deckKey];
@@ -3251,18 +3355,20 @@
       }
     ];
 
-    const renderButtons = (cardObj) => {
+    const renderButtons = (cardObj, isPreview) => {
       const chosen = cardObj.getVal();
       return makeOptions(cardObj.isAc2)
         .map((o) => {
           const sel = chosen === o.catY;
+          const interactiveAttrs = isPreview
+            ? ""
+            : `data-deck-card="${escapeHtml(cardObj.id)}" data-deck-cat="${o.catY}" aria-pressed="${sel ? "true" : "false"}"`;
           return `
             <button
               type="button"
               class="mfdpm-btn ${sel ? "selected" : ""}"
-              data-deck-card="${escapeHtml(cardObj.id)}"
-              data-deck-cat="${o.catY}"
-              aria-pressed="${sel ? "true" : "false"}"
+              ${interactiveAttrs}
+              ${isPreview ? 'tabindex="-1"' : ""}
             >
               <span class="mfdpm-pts">${o.pts}</span>
               <span class="mfdpm-sub mfdpm-sub-desktop">${escapeHtml(o.subDesktop)}</span>
@@ -3293,7 +3399,7 @@
         .join("");
       mainAreaHtml = `
         <div class="deck-topbar">
-          <span class="deck-counter">${cards.filter((c) => c.getVal() !== null).length} / ${cards.length} terisi</span>
+          <span class="deck-counter">${visibleCards.filter((c) => c.getVal() !== null).length} / ${visibleCards.length} terisi</span>
           <button type="button" id="btn-deck-toggle-mode" class="btn btn-secondary btn-small">Mode Tumpukan Kartu</button>
         </div>
         ${cardsHtml}
@@ -3335,7 +3441,8 @@
         const safeIdx = Math.max(0, Math.min(cards.length - 1, ds.idx));
         ds.idx = safeIdx;
         const activeCard = cards[safeIdx];
-        const remainingBehind = cards.length - 1 - safeIdx;
+        const nextCard1 = cards[safeIdx + 1] || null;
+        const nextCard2 = cards[safeIdx + 2] || null;
         const enterAnimClass =
           ds.enterAnim === "return-left"
             ? "anim-return-left"
@@ -3344,11 +3451,27 @@
             : "anim-pop";
         ds.enterAnim = "pop";
         const visPos = Math.max(1, cards.slice(0, safeIdx + 1).filter((c) => !c.isAc2).length);
+
+        const renderPreviewCard = (cardObj, tierClass) => {
+          if (!cardObj) return "";
+          return `
+            <article class="deck-card deck-card-behind ${tierClass}" aria-hidden="true">
+              <div class="item-header">
+                <span class="item-code">${escapeHtml(cardObj.code)}</span>
+                <h3 class="item-title">${cardObj.title}</h3>
+              </div>
+              <div class="mfdpm-choices">
+                ${renderButtons(cardObj, true)}
+              </div>
+            </article>
+          `;
+        };
+
         stageHtml = `
           <div class="deck-stage">
-            ${remainingBehind >= 2 ? '<div class="deck-ghost deck-ghost-2" aria-hidden="true"></div>' : ""}
-            ${remainingBehind >= 1 ? '<div class="deck-ghost" aria-hidden="true"></div>' : ""}
-            <article class="deck-card ${enterAnimClass}" id="active-deck-card">
+            ${renderPreviewCard(nextCard2, "deck-card-behind-2")}
+            ${renderPreviewCard(nextCard1, "deck-card-behind-1")}
+            <article class="deck-card deck-card-front ${enterAnimClass}" id="active-deck-card">
               <div class="item-header">
                 <span class="item-code">${escapeHtml(activeCard.code)}</span>
                 <h3 class="item-title">${activeCard.title}</h3>
@@ -3384,7 +3507,7 @@
     appRoot.innerHTML = `
       ${vsCardHtml}
       ${refHtml || ""}
-      <p class="mfdpm-compact-hint">${infoHtml}</p>
+      <p class="instruction-strip">${infoHtml}</p>
       ${mainAreaHtml}
       <div id="step-alert" class="alert alert-danger hidden"></div>
       <div class="actions-bar">
@@ -3405,6 +3528,7 @@
 
     appRoot.querySelectorAll("[data-deck-jump]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        ds.editingFromDone = Boolean(btn.closest(".deck-done-list"));
         ds.idx = Number(btn.dataset.deckJump);
         ds.listMode = false;
         render();
@@ -3414,6 +3538,7 @@
     const btnUndo = document.getElementById("btn-deck-undo");
     if (btnUndo) {
       btnUndo.addEventListener("click", () => {
+        ds.editingFromDone = false;
         if (ds.idx > 0) {
           const prevIdx = Math.min(cards.length - 1, ds.idx - 1);
           const prevCard = cards[prevIdx];
@@ -3452,7 +3577,7 @@
             });
           }
           const cntEl = appRoot.querySelector(".deck-counter");
-          if (cntEl) cntEl.textContent = `${cards.filter((c) => c.getVal() !== null).length} / ${cards.length} terisi`;
+          if (cntEl) cntEl.textContent = `${visibleCards.filter((c) => c.getVal() !== null).length} / ${visibleCards.length} terisi`;
           return;
         }
 
@@ -3466,7 +3591,16 @@
           isAnimating = true;
           activeCardEl.classList.remove("anim-pop", "anim-return-left", "anim-return-right");
           activeCardEl.classList.add(catY >= 2 ? "anim-swipe-left" : "anim-swipe-right");
+          const behind1 = appRoot.querySelector(".deck-card-behind-1");
+          if (behind1) behind1.classList.add("promoting");
           setTimeout(() => {
+            if (ds.editingFromDone && cards.every((c) => c.getVal() !== null)) {
+              ds.editingFromDone = false;
+              ds.idx = cards.length;
+              render();
+              return;
+            }
+            ds.editingFromDone = false;
             const nextUnanswered = cards.findIndex((c, idx) => idx > ds.idx && c.getVal() === null);
             if (nextUnanswered !== -1) {
               ds.idx = nextUnanswered;
@@ -3476,7 +3610,7 @@
               ds.idx = ds.idx + 1;
             }
             render();
-          }, 205);
+          }, 365);
         }
       });
     });
@@ -3536,7 +3670,7 @@
       shortRight: pair.rightName,
       vsCardHtml: `
         <div class="mfdpm-sticky-vs">
-          <span class="vignette-badge">Tahap 1 — Perbandingan Profil Kasus ${step.indexInPhase} dari ${step.totalInPhase}</span>
+          <span class="vignette-badge">Fiktif &middot; Perbandingan Berpasangan (${step.indexInPhase}/${step.totalInPhase})</span>
           <div class="mfdpm-vs-row">
             <div class="mfdpm-side">
               <span class="mfdpm-side-label">Sisi Kiri (${escapeHtml(pair.leftId)})</span>
@@ -3548,10 +3682,9 @@
               <span class="mfdpm-side-name">${escapeHtml(pair.rightName)}</span>
             </div>
           </div>
-          ${renderVignetteRefCardHtml(cls, [pair.leftId, pair.rightId], true)}
         </div>
       `,
-      refHtml: "",
+      refHtml: renderVignetteRefCardHtml(cls, [pair.leftId, pair.rightId], false),
       infoHtml: `Bagikan <strong>3 poin</strong> antara kedua tokoh kasus (tanpa seri, tanpa menilai diri sendiri). Klik tombol untuk lanjut ke kartu berikutnya.`,
       nextLabel,
       onBindExtra: bindVignetteRefToggle
@@ -3586,10 +3719,10 @@
         <div class="course-badge">Tahap 1 Selesai &#10003;</div>
         <h2>Lanjut ke Penilaian Kelompok</h2>
         <p class="card-lead">
-          Mulai bagian ini, Anda menilai <strong>${peers.map(escapeHtml).join(", ")}</strong> sekaligus <strong>diri sendiri</strong> (${escapeHtml(state.raterName)} <span class="self-badge">Anda</span>) pada seluruh format penilaian.
+          Mulai bagian ini, Anda menilai <strong>${peers.map(escapeHtml).join(", ")}</strong> sekaligus <strong>diri sendiri</strong> (<span class="nowrap-name">${escapeHtml(state.raterName)} <span class="self-badge">Anda</span></span>) pada seluruh format penilaian.
         </p>
 
-        <div class="context-box" style="margin-bottom: 1rem;">
+        <div class="transition-order-block">
           <strong>Urutan Bagian:</strong>
           <div class="seq-chips">${seqChipsHtml}</div>
         </div>
@@ -3654,15 +3787,15 @@
         <div class="target-banner-inner">
           <div class="target-avatar" aria-hidden="true">${escapeHtml(getInitials(peerName))}</div>
           <div>
-            <div class="target-kicker">Penilaian Rekan Sekelompok (${step.indexInPhase} dari ${step.totalInPhase})</div>
+            <div class="target-kicker">Rekan Sekelompok (${step.indexInPhase}/${step.totalInPhase})</div>
             <h2>${escapeHtml(peerName)}</h2>
             <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
           </div>
         </div>
       </div>
 
-      <p class="card-lead" style="margin-bottom: 0.9rem;">
-        Nilailah kontribusi substantif <strong>${escapeHtml(peerName)}</strong> pada setiap tahap proyek beserta catatan khusus tiap butir (klik <strong>Tidak ada (-)</strong> jika tidak ada).
+      <p class="instruction-strip">
+        Nilailah kontribusi substantif <strong>${escapeHtml(peerName)}</strong> pada setiap proses menggunakan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>; deskripsi tiap opsi adalah contoh perilaku), isi catatan khusus tiap butir (klik <strong>(-)</strong> jika tidak ada), lalu berikan penilaian umum (<code>0&ndash;5</code> bintang).
       </p>
 
       ${renderRubricItemsHtml(peerName, { withNotes: true, includeAc1: includeAc1 })}
@@ -3720,24 +3853,6 @@
       setDiagnostic(peerName, "catatan_umum", e.target.value);
     });
 
-    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const catY = Number(btn.dataset.ac2Cat);
-        setAcChoice("ac2", catY);
-        const card = document.getElementById("mfdpm-card-ac2");
-        if (card) {
-          card.classList.remove("item-invalid");
-          const err = document.getElementById("mfdpm-err-ac2");
-          if (err) err.classList.add("hidden");
-          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
-            const sel = Number(b.dataset.ac2Cat) === catY;
-            b.classList.toggle("selected", sel);
-            b.setAttribute("aria-pressed", sel ? "true" : "false");
-          });
-        }
-      });
-    });
-
     document.getElementById("btn-prev").addEventListener("click", () => {
       goToStep(currentStepIndex - 1);
     });
@@ -3758,8 +3873,8 @@
       const alertEl = document.getElementById("step-alert");
       if (firstMissingEl) {
         alertEl.textContent = askTesis
-          ? `Mohon lengkapi semua bagian wajib (${itemRange}, penilaian umum 0–5 bintang, dan pertanyaan alat ukur tesis) sebelum melanjutkan.`
-          : `Mohon lengkapi semua bagian wajib (${itemRange} dan penilaian umum 0–5 bintang) sebelum melanjutkan.`;
+          ? `Mohon lengkapi semua bagian wajib (${itemRange} beserta catatan/(-), penilaian umum 0–5 bintang, dan pertanyaan alat ukur tesis) sebelum melanjutkan.`
+          : `Mohon lengkapi semua bagian wajib (${itemRange} beserta catatan/(-) dan penilaian umum 0–5 bintang) sebelum melanjutkan.`;
         alertEl.classList.remove("hidden");
         firstMissingEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -3783,15 +3898,15 @@
         <div class="target-banner-inner">
           <div class="target-avatar target-avatar-self" aria-hidden="true">${escapeHtml(getInitials(state.raterName))}</div>
           <div>
-            <div class="target-kicker">Penilaian Diri Sendiri</div>
+            <div class="target-kicker">Diri Sendiri</div>
             <h2>${escapeHtml(state.raterName)}</h2>
             <p class="target-sub">${escapeHtml(state.groupId)}${escapeHtml(scaleText)}</p>
           </div>
         </div>
       </div>
 
-      <p class="card-lead" style="margin-bottom: 0.9rem;">
-        Nilailah kontribusi substantif Anda sendiri pada setiap tahap ${escapeHtml(projectLabel)} berdasarkan rubrik berikut.
+      <p class="instruction-strip">
+        Nilailah kontribusi substantif Anda sendiri pada setiap proses ${escapeHtml(projectLabel)} menggunakan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>; deskripsi tiap opsi adalah contoh perilaku) dan penilaian secara umum (<code>0&ndash;5</code> bintang).
       </p>
 
       ${renderRubricItemsHtml(step.targetId, { withNotes: false })}
@@ -3813,24 +3928,6 @@
     appRoot.innerHTML = html;
     bindRubricAndOverallInteractions(step.targetId, {});
 
-    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const catY = Number(btn.dataset.ac2Cat);
-        setAcChoice("ac2", catY);
-        const card = document.getElementById("mfdpm-card-ac2");
-        if (card) {
-          card.classList.remove("item-invalid");
-          const err = document.getElementById("mfdpm-err-ac2");
-          if (err) err.classList.add("hidden");
-          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
-            const sel = Number(b.dataset.ac2Cat) === catY;
-            b.classList.toggle("selected", sel);
-            b.setAttribute("aria-pressed", sel ? "true" : "false");
-          });
-        }
-      });
-    });
-
     document.getElementById("btn-prev").addEventListener("click", () => {
       goToStep(currentStepIndex - 1);
     });
@@ -3847,70 +3944,6 @@
       }
       goToStep(currentStepIndex + 1);
     });
-  }
-
-  // --- ATTENTION CHECKER 2 (MF-DPM) ---
-  function renderAc2CardHtml(badgeCode, shortLeft, shortRight) {
-    const chosen = getAcChoice("ac2");
-    const acOptions = [
-      {
-        catY: 3,
-        pts: "3 – 0",
-        subDesktop: `${shortLeft} jauh lebih berkontribusi`,
-        subMobile: "\u2190 Jauh lebih"
-      },
-      {
-        catY: 2,
-        pts: "2 – 1",
-        subDesktop: `${shortLeft} sedikit lebih berkontribusi`,
-        subMobile: "\u2190 Sedikit lebih"
-      },
-      {
-        catY: 1,
-        pts: "1 – 2",
-        subDesktop: `${shortRight} sedikit lebih berkontribusi`,
-        subMobile: "Sedikit lebih \u2192"
-      },
-      {
-        catY: 0,
-        pts: "0 – 3",
-        subDesktop: `${shortRight} jauh lebih berkontribusi`,
-        subMobile: "Jauh lebih \u2192"
-      }
-    ];
-
-    const btnsHtml = acOptions
-      .map((o) => {
-        const sel = chosen === o.catY;
-        return `
-          <button
-            type="button"
-            class="mfdpm-btn ${sel ? "selected" : ""}"
-            data-ac2-cat="${o.catY}"
-            aria-pressed="${sel ? "true" : "false"}"
-          >
-            <span class="mfdpm-pts">${o.pts}</span>
-            <span class="mfdpm-sub mfdpm-sub-desktop">${escapeHtml(o.subDesktop)}</span>
-            <span class="mfdpm-sub mfdpm-sub-mobile">${escapeHtml(o.subMobile)}</span>
-          </button>
-        `;
-      })
-      .join("");
-
-    return `
-      <article class="mfdpm-card" id="mfdpm-card-ac2">
-        <div class="item-header">
-          <span class="item-code">${escapeHtml(badgeCode || "K2a")}</span>
-          <h3 class="item-title">Ketelitian Pengisian — Pilih 1 – 2</h3>
-        </div>
-        <div class="mfdpm-choices" role="group" aria-label="Ketelitian Pengisian — Pilih 1 – 2">
-          ${btnsHtml}
-        </div>
-        <div class="item-error-msg hidden" id="mfdpm-err-ac2">
-          Pilih salah satu pembagian poin untuk ${escapeHtml(badgeCode || "K2a")}.
-        </div>
-      </article>
-    `;
   }
 
   // --- STEP 6: MF-DPM PAIRWISE 3-POINT ALLOCATION ---
@@ -3964,7 +3997,7 @@
       shortRight,
       vsCardHtml: `
         <div class="mfdpm-sticky-vs">
-          <span class="vignette-badge">Perbandingan Berpasangan ${step.indexInPhase} dari ${step.totalInPhase}</span>
+          <span class="vignette-badge">Kelompok &middot; Perbandingan Berpasangan (${step.indexInPhase}/${step.totalInPhase})</span>
           <div class="mfdpm-vs-row">
             <div class="mfdpm-side">
               <span class="mfdpm-side-label">Sisi Kiri</span>
@@ -4007,8 +4040,8 @@
       setActiveIdx: (v) => { csaStageIdx = v; },
       bannerHtml: `
         <div class="target-banner">
-          <div class="target-kicker">Distribusi Poin Kelompok (${totalPts} Poin per Tahap)</div>
-          <h2>Pembagian Poin Kontribusi (${members.length} Anggota)</h2>
+          <div class="target-kicker">Kelompok &middot; Distribusi Poin</div>
+          <h2>Distribusi ${totalPts} Poin per Proses (${members.length} Anggota)</h2>
           <p class="target-sub">${escapeHtml(state.groupId)} &bull; Acuan rata-rata: ${perMember} poin/anggota</p>
         </div>
       `,
@@ -4097,7 +4130,7 @@
       .map(
         (r) => `
           <tr>
-            <td><strong>${escapeHtml(r.nama)}</strong></td>
+            <td><strong>${escapeHtml(r.nama)}</strong>${r.jenis === "Diri Sendiri" ? ' <span class="self-badge">Anda</span>' : ""}</td>
             <td>${escapeHtml(r.jenis)}</td>
             <td>
               <span class="status-badge ${r.ok ? "status-ok" : "status-missing"}">
@@ -4145,13 +4178,13 @@
           Periksa kembali kelengkapan penilaian Anda sebelum dikirimkan. Setelah terkirim, penilaian tidak dapat dikirim ulang secara mandiri.
         </p>
 
-        <div class="context-box">
-          <strong>Kelas:</strong> ${escapeHtml(cls ? cls.label : "-")}<br />
-          <strong>Kelompok:</strong> ${escapeHtml(state.groupId)}<br />
-          <strong>Penilai:</strong> ${escapeHtml(state.raterName)}
-          ${state.userEmail ? `<br /><strong>Email:</strong> ${escapeHtml(state.userEmail)}` : ""}
-          ${state.startedAt ? `<br /><strong>Waktu Mulai:</strong> ${escapeHtml(formatLocalDateTime(state.startedAt))}` : ""}
-        </div>
+        <dl class="identity-meta-list" style="margin-bottom: 1.15rem;">
+          <div class="identity-meta-row"><dt>Kelas</dt><dd>${escapeHtml(cls ? cls.label : "-")}</dd></div>
+          <div class="identity-meta-row"><dt>Kelompok</dt><dd>${escapeHtml(state.groupId)}</dd></div>
+          <div class="identity-meta-row"><dt>Penilai</dt><dd>${escapeHtml(state.raterName)}</dd></div>
+          ${state.userEmail ? `<div class="identity-meta-row"><dt>Email</dt><dd>${escapeHtml(state.userEmail)}</dd></div>` : ""}
+          ${state.startedAt ? `<div class="identity-meta-row"><dt>Waktu Mulai</dt><dd>${escapeHtml(formatLocalDateTime(state.startedAt))}</dd></div>` : ""}
+        </dl>
 
         ${previewBanner}
 
@@ -4262,24 +4295,6 @@
         saveDraft();
       });
     }
-
-    appRoot.querySelectorAll("[data-ac2-cat]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const catY = Number(btn.dataset.ac2Cat);
-        setAcChoice("ac2", catY);
-        const card = document.getElementById("mfdpm-card-ac2");
-        if (card) {
-          card.classList.remove("item-invalid");
-          const err = document.getElementById("mfdpm-err-ac2");
-          if (err) err.classList.add("hidden");
-          card.querySelectorAll("[data-ac2-cat]").forEach((b) => {
-            const sel = Number(b.dataset.ac2Cat) === catY;
-            b.classList.toggle("selected", sel);
-            b.setAttribute("aria-pressed", sel ? "true" : "false");
-          });
-        }
-      });
-    });
 
     document.getElementById("btn-prev").addEventListener("click", () => {
       if (isSubmitting) return;
@@ -4672,25 +4687,28 @@
         ${emailStatusHtml}
 
         <h3>Ringkasan Pengiriman</h3>
-        <div class="context-box">
-          <strong>Kelas:</strong> ${escapeHtml(p.classLabel)}<br />
-          <strong>Kelompok:</strong> ${escapeHtml(p.kelompok)}<br />
-          <strong>Penilai:</strong> ${escapeHtml(p.penilai)}<br />
-          ${rec.email ? `<strong>Email:</strong> ${escapeHtml(rec.email)}<br />` : ""}
-          <strong>Jumlah Data Tercatat:</strong> ${p.rows.length} bagian (3 Profil Kasus + ${p.diagnostics.length} Rekan + 1 Diri Sendiri)${
-            Array.isArray(p.mfdpm) && p.mfdpm.length > 0
-              ? ` + ${p.mfdpm.length} perbandingan berpasangan`
-              : ""
-          }${
-            Array.isArray(p.csa) && p.csa.length > 0
-              ? ` + ${p.csa.length} entri distribusi poin`
-              : ""
-          }<br />
-          <strong>Waktu Mulai:</strong> ${escapeHtml(rec.startedAt)}<br />
-          <strong>Waktu Tercatat:</strong> ${escapeHtml(rec.timestamp)}<br />
-          <strong>Durasi Pengisian:</strong> ${escapeHtml(formatDuration(rec.durasiDetik))}
-          ${rec.submissionId ? `<br /><strong>ID Kiriman:</strong> <code>${escapeHtml(rec.submissionId)}</code>` : ""}
-        </div>
+        <dl class="identity-meta-list" style="margin-bottom: 1rem;">
+          <div class="identity-meta-row"><dt>Kelas</dt><dd>${escapeHtml(p.classLabel)}</dd></div>
+          <div class="identity-meta-row"><dt>Kelompok</dt><dd>${escapeHtml(p.kelompok)}</dd></div>
+          <div class="identity-meta-row"><dt>Penilai</dt><dd>${escapeHtml(p.penilai)}</dd></div>
+          ${rec.email ? `<div class="identity-meta-row"><dt>Email</dt><dd>${escapeHtml(rec.email)}</dd></div>` : ""}
+          <div class="identity-meta-row">
+            <dt>Jumlah Data Tercatat</dt>
+            <dd>${p.rows.length} bagian (3 Profil Kasus + ${p.diagnostics.length} Rekan + 1 Diri Sendiri)${
+              Array.isArray(p.mfdpm) && p.mfdpm.length > 0
+                ? ` + ${p.mfdpm.length} perbandingan berpasangan`
+                : ""
+            }${
+              Array.isArray(p.csa) && p.csa.length > 0
+                ? ` + ${p.csa.length} entri distribusi poin`
+                : ""
+            }</dd>
+          </div>
+          <div class="identity-meta-row"><dt>Waktu Mulai</dt><dd>${escapeHtml(rec.startedAt)}</dd></div>
+          <div class="identity-meta-row"><dt>Waktu Tercatat</dt><dd>${escapeHtml(rec.timestamp)}</dd></div>
+          <div class="identity-meta-row"><dt>Durasi Pengisian</dt><dd>${escapeHtml(formatDuration(rec.durasiDetik))}</dd></div>
+          ${rec.submissionId ? `<div class="identity-meta-row"><dt>ID Kiriman</dt><dd><code>${escapeHtml(rec.submissionId)}</code></dd></div>` : ""}
+        </dl>
 
         <p class="card-lead" style="margin-bottom: 0.5rem;">
           ${
