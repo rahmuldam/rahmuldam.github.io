@@ -117,6 +117,7 @@
   let csaStageIdx = 0;
   let csaListMode = false;
   const deckState = {};
+  const barsFocusState = {};
   let activeTimerBucket = null;
   let activeTimerStartedAt = 0;
 
@@ -2119,44 +2120,90 @@
     });
   }
 
-  // --- ATTENTION CHECKER 1 (BARS / PEER) ---
-  function renderAc1CardHtml(badgeCode) {
-    const currentVal = getAcChoice("ac1");
-    const ac1NoteVal = getAc1Note();
-    const hasAc1Note = Boolean(ac1NoteVal.trim());
-    const acOptions = [
-      {
-        score: 0,
-        label: "Tidak berkontribusi",
-        desc: "Misalnya: Untuk memastikan seluruh deskripsi rubrik dibaca dengan cermat, jangan memilih skor nol pada bagian ini; silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
-      },
-      {
-        score: 1,
-        label: "Kontribusi terbatas",
-        desc: "Misalnya: Opsi ini bukan pilihan yang diminta untuk pengecekan ketelitian membaca rubrik; silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
-      },
-      {
-        score: 2,
-        label: "Kontribusi sesuai porsi",
-        desc: "Misalnya: Pilih opsi ini (<strong>Kontribusi sesuai porsi</strong>) untuk menunjukkan bahwa Anda membaca deskripsi rubrik pada setiap tahap dengan cermat."
-      },
-      {
-        score: 3,
-        label: "Kontribusi melampaui porsi",
-        desc: "Misalnya: Meskipun skor tertinggi sering dipilih secara otomatis, pada baris ini silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
-      }
-    ];
+  const AC1_OPTIONS = [
+    {
+      score: 0,
+      label: "Tidak berkontribusi",
+      desc: "Misalnya: Untuk memastikan seluruh deskripsi rubrik dibaca dengan cermat, jangan memilih skor nol pada bagian ini; silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
+    },
+    {
+      score: 1,
+      label: "Kontribusi terbatas",
+      desc: "Misalnya: Opsi ini bukan pilihan yang diminta untuk pengecekan ketelitian membaca rubrik; silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
+    },
+    {
+      score: 2,
+      label: "Kontribusi sesuai porsi",
+      desc: "Misalnya: Pilih opsi ini (<strong>Kontribusi sesuai porsi</strong>) untuk menunjukkan bahwa Anda membaca deskripsi rubrik pada setiap tahap dengan cermat."
+    },
+    {
+      score: 3,
+      label: "Kontribusi melampaui porsi",
+      desc: "Misalnya: Meskipun skor tertinggi sering dipilih secara otomatis, pada baris ini silakan pilih <strong>skor 2 (Kontribusi sesuai porsi)</strong>."
+    }
+  ];
 
-    const optionsHtml = acOptions
+  function getBarsEntries(targetId, options) {
+    const withNotes = Boolean(options && options.withNotes);
+    const includeAc1 = Boolean(options && options.includeAc1);
+    const cls = getSelectedClass();
+    const items = getClassItems(cls);
+    const ac1InsertAfterIdx = Math.max(0, Math.floor(items.length / 2) - 1);
+    const entries = [];
+
+    items.forEach((item, idx) => {
+      const score = getRating(targetId, item.id);
+      const note = withNotes ? getItemNote(targetId, item.id) : "";
+      const isComplete = score !== null && (!withNotes || note.trim().length > 0);
+      entries.push({
+        id: item.id,
+        code: item.id,
+        title: item.title,
+        plainTitle: item.plainTitle || item.id,
+        isAc1: false,
+        requiresNote: withNotes,
+        score,
+        note,
+        isComplete,
+        options: item.options
+      });
+
+      if (includeAc1 && idx === ac1InsertAfterIdx) {
+        const ac1Score = getAcChoice("ac1");
+        const ac1Note = getAc1Note();
+        entries.push({
+          id: "ac1",
+          code: `${item.id}a`,
+          title: "Ketelitian Membaca Pernyataan",
+          plainTitle: "Ketelitian Membaca Pernyataan",
+          isAc1: true,
+          requiresNote: true,
+          score: ac1Score,
+          note: ac1Note,
+          isComplete: ac1Score !== null && ac1Note.trim().length > 0,
+          options: AC1_OPTIONS
+        });
+      }
+    });
+
+    return entries;
+  }
+
+  function renderBarsEntryBodyHtml(targetId, entry, isFocusMode) {
+    const optionsHtml = entry.options
       .map((opt) => {
-        const isChecked = currentVal === opt.score;
+        const isChecked = entry.score === opt.score;
+        const radioName = entry.isAc1 ? "rate_ac1" : `rate_${targetId}_${entry.id}`;
+        const dataAttr = entry.isAc1
+          ? `data-ac="ac1"`
+          : `data-target="${escapeHtml(targetId)}" data-item="${escapeHtml(entry.id)}"`;
         return `
           <label class="option-card ${isChecked ? "selected" : ""}">
             <input
               type="radio"
-              name="rate_ac1"
+              name="${escapeHtml(radioName)}"
               value="${opt.score}"
-              data-ac="ac1"
+              ${dataAttr}
               ${isChecked ? "checked" : ""}
             />
             <div class="option-body">
@@ -2171,194 +2218,216 @@
       })
       .join("");
 
-    const isCollapsed = currentVal !== null && hasAc1Note && !barsExpandAll;
-    const codeText = badgeCode || "B4a";
+    const noteAttr = entry.isAc1
+      ? `data-ac1-note="1"`
+      : `data-note-target="${escapeHtml(targetId)}" data-note-item="${escapeHtml(entry.id)}"`;
+    const noneAttr = entry.isAc1
+      ? `data-ac1-note-none="1"`
+      : `data-note-none="${escapeHtml(entry.id)}"`;
+    const foldAttr = entry.isAc1
+      ? `data-ac1-note-collapse="1"`
+      : `data-note-collapse="${escapeHtml(entry.id)}"`;
+    const hasNote = Boolean(entry.note.trim());
 
-    return `
-      <article class="item-card ${isCollapsed ? "collapsed" : ""}" id="card-ac1">
-        <div class="item-collapsed-bar" data-expand-card="card-ac1">
-          <div class="item-collapsed-left">
-            <span class="item-collapsed-check">&#10003;</span>
-            <span class="item-code">${escapeHtml(codeText)}</span>
-            <span class="item-collapsed-title">Ketelitian Membaca Pernyataan</span>
-          </div>
-          <div class="item-collapsed-right">
-            <span class="item-collapsed-score" id="cscore-ac1">${
-              currentVal !== null ? `Skor ${currentVal}` : ""
-            }</span>
-            <button type="button" class="btn btn-secondary btn-small" data-expand-card="card-ac1">Ubah</button>
-          </div>
-        </div>
-        <div class="item-header">
-          <span class="item-code">${escapeHtml(codeText)}</span>
-          <h3 class="item-title">Ketelitian Membaca Pernyataan</h3>
-        </div>
-        <div class="options-grid">
-          ${optionsHtml}
-        </div>
-        <div class="item-error-msg hidden" id="err-ac1">
-          Pilih salah satu skor (0–3) untuk butir ${escapeHtml(codeText)}.
-        </div>
+    const noteHtml = entry.requiresNote
+      ? `
         <div class="item-note-section">
-          <div class="item-note-box" id="note-box-ac1">
+          <div class="item-note-box" id="note-box-${escapeHtml(entry.id)}">
             <div class="item-note-head">
-              <label for="note-input-ac1">
-                Catatan khusus butir ${escapeHtml(codeText)} <span class="note-req-hint">(wajib diisi; klik &ldquo;(-)&rdquo; jika tidak ada)</span>
+              <label for="note-input-${escapeHtml(entry.id)}">
+                Catatan khusus butir ${escapeHtml(entry.code)} <span class="note-req-hint">(wajib diisi; klik &ldquo;(-)&rdquo; jika tidak ada)</span>
               </label>
               <div class="item-note-actions">
                 <button
                   type="button"
-                  class="btn-note-none ${ac1NoteVal.trim() === "-" ? "active" : ""}"
-                  data-ac1-note-none="1"
+                  class="btn-note-none ${entry.note.trim() === "-" ? "active" : ""}"
+                  ${noneAttr}
                 >(-)</button>
                 <button
                   type="button"
-                  class="btn btn-secondary btn-small btn-note-fold ${currentVal !== null && hasAc1Note && !barsExpandAll ? "" : "hidden"}"
-                  data-ac1-note-collapse="1"
-                >Selesai</button>
+                  class="btn btn-secondary btn-small btn-note-fold ${entry.score !== null && hasNote ? "" : "hidden"}"
+                  ${foldAttr}
+                >${isFocusMode ? "Lanjut" : "Selesai"}</button>
               </div>
             </div>
             <textarea
-              id="note-input-ac1"
-              data-ac1-note="1"
+              id="note-input-${escapeHtml(entry.id)}"
+              ${noteAttr}
               rows="2"
-              placeholder="Tuliskan catatan khusus jika ada, atau klik '(-)' jika tidak ada."
-            >${escapeHtml(ac1NoteVal)}</textarea>
-            <div class="item-error-msg hidden" id="err-note-ac1">
-              Tuliskan catatan khusus atau klik tombol '(-)' untuk butir ${escapeHtml(codeText)}.
+              placeholder="Tuliskan catatan khusus jika ada hal yang ingin disampaikan atau tidak tertangkap oleh rubrik pada butir ini, atau klik '(-)'."
+            >${escapeHtml(entry.note)}</textarea>
+            <div class="item-error-msg hidden" id="err-note-${escapeHtml(entry.id)}">
+              Tuliskan catatan khusus atau klik tombol '(-)' untuk butir ${escapeHtml(entry.code)}.
             </div>
           </div>
         </div>
-      </article>
+      `
+      : "";
+
+    return `
+      <div class="item-header">
+        <span class="item-code">${escapeHtml(entry.code)}</span>
+        <h3 class="item-title">${entry.title}</h3>
+      </div>
+      <div class="options-grid">
+        ${optionsHtml}
+      </div>
+      <div class="item-error-msg hidden" id="err-${escapeHtml(entry.id)}">
+        Pilih salah satu skor (0–3) untuk butir ${escapeHtml(entry.code)}.
+      </div>
+      ${noteHtml}
     `;
   }
 
-  // --- SHARED RUBRIC ITEMS RENDERER ---
-  function renderRubricItemsHtml(targetId, options) {
-    const withNotes = Boolean(options && options.withNotes);
-    const includeAc1 = Boolean(options && options.includeAc1);
-    const cls = getSelectedClass();
-    const items = getClassItems(cls);
-    const ac1InsertAfterIdx = Math.max(0, Math.floor(items.length / 2) - 1);
+  function renderRubricItemsHtml(targetId) {
+    return `<div id="bars-checklist-mount" data-bars-target="${escapeHtml(targetId)}"></div>`;
+  }
 
-    const toolbarHtml = `
-      <div class="bars-toolbar">
-        <span>${
-          withNotes
-            ? "Pilih skor dan isi catatan (atau klik (-)) &mdash; butir terisi otomatis diringkas."
-            : "Klik skor untuk memilih &mdash; butir terisi otomatis diringkas agar fokus."
-        }</span>
+  function renderBarsChecklist(targetId, options) {
+    const mount = document.getElementById("bars-checklist-mount");
+    if (!mount) return;
+    const entries = getBarsEntries(targetId, options);
+    const realEntries = entries.filter((e) => !e.isAc1);
+    const realDone = realEntries.filter((e) => e.isComplete).length;
+    const realTotal = realEntries.length;
+    const allDone = entries.every((e) => e.isComplete);
+    const circ = 87.96;
+    const dashOffset = circ * (1 - (realTotal > 0 ? realDone / realTotal : 0));
+
+    if (!barsFocusState[targetId]) {
+      const firstIncomplete = entries.find((e) => !e.isComplete);
+      barsFocusState[targetId] = {
+        activeId: firstIncomplete ? firstIncomplete.id : null,
+        doneDrawerOpen: true,
+        justEnteredId: null
+      };
+    }
+    const fs = barsFocusState[targetId];
+    if (fs.activeId && !entries.some((e) => e.id === fs.activeId)) {
+      const firstIncomplete = entries.find((e) => !e.isComplete);
+      fs.activeId = firstIncomplete ? firstIncomplete.id : null;
+    }
+
+    const headerHtml = `
+      <div class="bars-checklist-header">
+        <div class="bars-ring-wrap">
+          <div class="bars-ring-box ${allDone ? "is-complete" : ""}" id="bars-ring-box">
+            <svg class="bars-ring-svg" viewBox="0 0 36 36" aria-hidden="true">
+              <circle class="bars-ring-track" cx="18" cy="18" r="14" />
+              <circle
+                class="bars-ring-fill"
+                id="bars-ring-fill"
+                cx="18"
+                cy="18"
+                r="14"
+                stroke-dasharray="${circ}"
+                stroke-dashoffset="${dashOffset.toFixed(2)}"
+              />
+              <path class="bars-ring-check" d="M12.5 18.5l3.5 3.5 7.5-7.5" />
+            </svg>
+          </div>
+          <div>
+            <div class="bars-ring-title" id="bars-ring-title">${
+              allDone ? "Seluruh proses telah dinilai" : "Progres Penilaian Proses"
+            }</div>
+            <div class="bars-ring-sub" id="bars-ring-sub">${realDone} dari ${realTotal} proses selesai</div>
+          </div>
+        </div>
         <button type="button" id="btn-toggle-bars-expand" class="btn btn-secondary btn-small">
-          ${barsExpandAll ? "Mode Ringkas" : "Buka Semua"}
+          ${barsExpandAll ? "Mode Fokus" : "Buka Semua"}
         </button>
       </div>
     `;
 
-    const cardsHtml = items.map((item, idx) => {
-      const currentVal = getRating(targetId, item.id);
-      const noteVal = withNotes ? getItemNote(targetId, item.id) : "";
-      const hasNote = Boolean(noteVal.trim());
-      const selectedOpt = currentVal !== null ? item.options.find((o) => o.score === currentVal) : null;
-      const isCollapsed = currentVal !== null && (!withNotes || hasNote) && !barsExpandAll;
+    let bodyHtml = "";
+    if (barsExpandAll) {
+      bodyHtml = `
+        <div class="bars-expanded-list">
+          ${entries
+            .map(
+              (entry) => `
+              <article class="item-card bars-expanded-card" id="card-${escapeHtml(entry.id)}" data-item-card="${escapeHtml(entry.id)}">
+                ${renderBarsEntryBodyHtml(targetId, entry, false)}
+              </article>
+            `
+            )
+            .join("")}
+        </div>
+      `;
+    } else {
+      const activeEntry = fs.activeId ? entries.find((e) => e.id === fs.activeId) : null;
+      const enterCls = activeEntry && fs.justEnteredId === activeEntry.id ? "bars-entering" : "";
+      fs.justEnteredId = null;
 
-      const optionsHtml = item.options
-        .map((opt) => {
-          const isChecked = currentVal === opt.score;
-          const radioName = `rate_${targetId}_${item.id}`;
-          return `
-            <label class="option-card ${isChecked ? "selected" : ""}">
-              <input
-                type="radio"
-                name="${escapeHtml(radioName)}"
-                value="${opt.score}"
-                data-target="${escapeHtml(targetId)}"
-                data-item="${escapeHtml(item.id)}"
-                ${isChecked ? "checked" : ""}
-              />
-              <div class="option-body">
-                <div class="option-top">
-                  <span class="score-pill">Skor ${opt.score}</span>
-                  <span class="option-label">${escapeHtml(opt.label)}</span>
-                </div>
-                <p class="option-desc">${opt.desc}</p>
-              </div>
-            </label>
-          `;
-        })
-        .join("");
-
-      const noteHtml = withNotes
+      const activeHtml = activeEntry
         ? `
-          <div class="item-note-section">
-            <div class="item-note-box" id="note-box-${escapeHtml(item.id)}">
-              <div class="item-note-head">
-                <label for="note-input-${escapeHtml(item.id)}">
-                  Catatan khusus butir ${escapeHtml(item.id)} <span class="note-req-hint">(wajib diisi; klik &ldquo;(-)&rdquo; jika tidak ada)</span>
-                </label>
-                <div class="item-note-actions">
-                  <button
-                    type="button"
-                    class="btn-note-none ${noteVal.trim() === "-" ? "active" : ""}"
-                    data-note-none="${escapeHtml(item.id)}"
-                  >(-)</button>
-                  <button
-                    type="button"
-                    class="btn btn-secondary btn-small btn-note-fold ${currentVal !== null && hasNote && !barsExpandAll ? "" : "hidden"}"
-                    data-note-collapse="${escapeHtml(item.id)}"
-                  >Selesai</button>
-                </div>
-              </div>
-              <textarea
-                id="note-input-${escapeHtml(item.id)}"
-                data-note-target="${escapeHtml(targetId)}"
-                data-note-item="${escapeHtml(item.id)}"
-                rows="2"
-                placeholder="Tuliskan catatan khusus jika ada hal yang ingin disampaikan atau tidak tertangkap oleh rubrik pada butir ini, atau klik '(-)'."
-              >${escapeHtml(noteVal)}</textarea>
-              <div class="item-error-msg hidden" id="err-note-${escapeHtml(item.id)}">
-                Tuliskan catatan khusus atau klik tombol '(-)' untuk butir ${escapeHtml(item.id)}.
-              </div>
-            </div>
-          </div>
+          <article class="bars-active-card ${enterCls}" id="bars-active-card" data-active-id="${escapeHtml(activeEntry.id)}">
+            ${renderBarsEntryBodyHtml(targetId, activeEntry, true)}
+          </article>
         `
         : "";
 
-      const cardHtml = `
-        <article class="item-card ${isCollapsed ? "collapsed" : ""}" id="card-${escapeHtml(item.id)}" data-item-card="${escapeHtml(item.id)}">
-          <div class="item-collapsed-bar" data-expand-card="card-${escapeHtml(item.id)}">
-            <div class="item-collapsed-left">
-              <span class="item-collapsed-check">&#10003;</span>
-              <span class="item-code">${escapeHtml(item.id)}</span>
-              <span class="item-collapsed-title">${item.title}</span>
+      const pendingReal = entries.filter(
+        (e) => !e.isAc1 && !e.isComplete && e.id !== fs.activeId
+      );
+      const pendingHtml =
+        pendingReal.length > 0
+          ? `
+            <div class="bars-queue-list">
+              ${pendingReal
+                .map(
+                  (e) => `
+                  <button type="button" class="bars-queue-row" data-bars-activate="${escapeHtml(e.id)}">
+                    <span class="bars-queue-dot" aria-hidden="true"></span>
+                    <span class="item-code">${escapeHtml(e.code)}</span>
+                    <span class="bars-row-title">${e.title}</span>
+                  </button>
+                `
+                )
+                .join("")}
             </div>
-            <div class="item-collapsed-right">
-              <span class="item-collapsed-score" id="cscore-${escapeHtml(item.id)}">${
-                selectedOpt ? `Skor ${selectedOpt.score}` : ""
-              }</span>
-              <button type="button" class="btn btn-secondary btn-small" data-expand-card="card-${escapeHtml(item.id)}">Ubah</button>
+          `
+          : "";
+
+      const completedReal = entries.filter(
+        (e) => !e.isAc1 && e.isComplete && e.id !== fs.activeId
+      );
+      const doneDrawerHtml =
+        completedReal.length > 0
+          ? `
+            <div class="bars-done-drawer">
+              <button
+                type="button"
+                class="bars-done-toggle"
+                id="btn-bars-done-toggle"
+                aria-expanded="${fs.doneDrawerOpen ? "true" : "false"}"
+              >
+                <span>${completedReal.length} selesai</span>
+                <svg class="bars-done-chevron ${fs.doneDrawerOpen ? "open" : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="bars-done-list ${fs.doneDrawerOpen ? "" : "hidden"}" id="bars-done-list">
+                ${completedReal
+                  .map(
+                    (e) => `
+                    <button type="button" class="bars-done-row" data-bars-activate="${escapeHtml(e.id)}">
+                      <span class="bars-done-check" aria-hidden="true">&#10003;</span>
+                      <span class="item-code">${escapeHtml(e.code)}</span>
+                      <span class="bars-row-title">${e.title}</span>
+                      <span class="item-collapsed-score">Skor ${e.score}</span>
+                    </button>
+                  `
+                  )
+                  .join("")}
+              </div>
             </div>
-          </div>
-          <div class="item-header">
-            <span class="item-code">${escapeHtml(item.id)}</span>
-            <h3 class="item-title">${item.title}</h3>
-          </div>
-          <div class="options-grid">
-            ${optionsHtml}
-          </div>
-          <div class="item-error-msg hidden" id="err-${escapeHtml(item.id)}">
-            Pilih salah satu skor (0–3) untuk butir ${escapeHtml(item.id)}.
-          </div>
-          ${noteHtml}
-        </article>
-      `;
+          `
+          : "";
 
-      if (includeAc1 && idx === ac1InsertAfterIdx) {
-        return cardHtml + renderAc1CardHtml(`${item.id}a`);
-      }
-      return cardHtml;
-    }).join("");
+      bodyHtml = activeHtml + pendingHtml + doneDrawerHtml;
+    }
 
-    return toolbarHtml + cardsHtml;
+    mount.innerHTML = `<div class="bars-checklist-shell">${headerHtml}${bodyHtml}</div>`;
+    bindBarsChecklistInteractions(targetId, options);
   }
 
   // --- SHARED GENERAL 4-ASPECT STAR RATING (0-5) ---
@@ -2478,16 +2547,60 @@
     pill.innerHTML = complete ? `Lengkap ${done} / ${total} &#10003;` : `Terisi ${done} / ${total}`;
   }
 
-  function bindRubricAndOverallInteractions(targetId, options) {
+  function bindBarsChecklistInteractions(targetId, options) {
+    const mount = document.getElementById("bars-checklist-mount");
+    if (!mount) return;
     const withNotes = Boolean(options && options.withNotes);
+    const fs = barsFocusState[targetId];
+    let isCompletingAnim = false;
 
-    appRoot.querySelectorAll('input[type="radio"][data-item]').forEach((radio) => {
+    const refreshRingHeader = () => {
+      const entries = getBarsEntries(targetId, options);
+      const realEntries = entries.filter((e) => !e.isAc1);
+      const realDone = realEntries.filter((e) => e.isComplete).length;
+      const realTotal = realEntries.length;
+      const allDone = entries.every((e) => e.isComplete);
+      const circ = 87.96;
+      const dashOffset = circ * (1 - (realTotal > 0 ? realDone / realTotal : 0));
+      const fill = document.getElementById("bars-ring-fill");
+      const box = document.getElementById("bars-ring-box");
+      const titleEl = document.getElementById("bars-ring-title");
+      const subEl = document.getElementById("bars-ring-sub");
+      if (fill) fill.style.strokeDashoffset = dashOffset.toFixed(2);
+      if (box) box.classList.toggle("is-complete", allDone);
+      if (titleEl) titleEl.textContent = allDone ? "Seluruh proses telah dinilai" : "Progres Penilaian Proses";
+      if (subEl) subEl.textContent = `${realDone} dari ${realTotal} proses selesai`;
+      updatePageProgressPill(targetId, options);
+    };
+
+    const completeAndAdvance = (completedId) => {
+      refreshRingHeader();
+      if (barsExpandAll || isCompletingAnim) return;
+      const activeEl = document.getElementById("bars-active-card");
+      if (!activeEl) return;
+      isCompletingAnim = true;
+      activeEl.classList.remove("bars-entering");
+      activeEl.classList.add("bars-completing");
+      setTimeout(() => {
+        const entries = getBarsEntries(targetId, options);
+        const curIdx = entries.findIndex((e) => e.id === completedId);
+        let nextEntry = entries.find((e, i) => i > curIdx && !e.isComplete);
+        if (!nextEntry) nextEntry = entries.find((e) => !e.isComplete);
+        fs.activeId = nextEntry ? nextEntry.id : null;
+        fs.justEnteredId = nextEntry ? nextEntry.id : null;
+        renderBarsChecklist(targetId, options);
+        updatePageProgressPill(targetId, options);
+      }, 265);
+    };
+
+    mount.querySelectorAll('input[type="radio"][data-item]').forEach((radio) => {
       radio.addEventListener("change", (e) => {
+        if (isCompletingAnim) return;
         const itemId = e.target.dataset.item;
         const score = Number(e.target.value);
         setRating(targetId, itemId, score);
 
-        const card = document.getElementById(`card-${itemId}`);
+        const card = e.target.closest(".bars-active-card, .item-card");
         if (card) {
           const noteOk = !withNotes || getItemNote(targetId, itemId).trim().length > 0;
           if (noteOk) card.classList.remove("item-invalid");
@@ -2496,25 +2609,23 @@
           card.querySelectorAll(".option-card").forEach((lbl) => {
             lbl.classList.toggle("selected", lbl.contains(e.target));
           });
-          const cscore = document.getElementById(`cscore-${itemId}`);
-          if (cscore) cscore.textContent = `Skor ${score}`;
           const foldBtn = card.querySelector(`[data-note-collapse="${itemId}"]`);
-          if (foldBtn) {
-            foldBtn.classList.toggle("hidden", !noteOk || barsExpandAll);
-          }
+          if (foldBtn) foldBtn.classList.toggle("hidden", !noteOk);
           if (!barsExpandAll && noteOk) {
-            card.classList.add("collapsed");
+            completeAndAdvance(itemId);
+            return;
           }
         }
-        updatePageProgressPill(targetId, options);
+        refreshRingHeader();
       });
     });
 
-    appRoot.querySelectorAll('input[type="radio"][data-ac="ac1"]').forEach((radio) => {
+    mount.querySelectorAll('input[type="radio"][data-ac="ac1"]').forEach((radio) => {
       radio.addEventListener("change", (e) => {
+        if (isCompletingAnim) return;
         const score = Number(e.target.value);
         setAcChoice("ac1", score);
-        const card = document.getElementById("card-ac1");
+        const card = e.target.closest(".bars-active-card, .item-card");
         if (card) {
           const noteOk = getAc1Note().trim().length > 0;
           if (noteOk) card.classList.remove("item-invalid");
@@ -2523,53 +2634,55 @@
           card.querySelectorAll(".option-card").forEach((lbl) => {
             lbl.classList.toggle("selected", lbl.contains(e.target));
           });
-          const cscore = document.getElementById("cscore-ac1");
-          if (cscore) cscore.textContent = `Skor ${score}`;
           const foldBtn = card.querySelector("[data-ac1-note-collapse]");
-          if (foldBtn) foldBtn.classList.toggle("hidden", !noteOk || barsExpandAll);
+          if (foldBtn) foldBtn.classList.toggle("hidden", !noteOk);
           if (!barsExpandAll && noteOk) {
-            card.classList.add("collapsed");
+            completeAndAdvance("ac1");
+            return;
           }
         }
-        updatePageProgressPill(targetId, options);
+        refreshRingHeader();
       });
     });
 
-    appRoot.querySelectorAll("[data-ac1-note-none]").forEach((btn) => {
+    mount.querySelectorAll("[data-ac1-note-none]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (isCompletingAnim) return;
         setAc1Note("-");
         const ta = document.getElementById("note-input-ac1");
         if (ta) ta.value = "-";
         btn.classList.add("active");
         const errNote = document.getElementById("err-note-ac1");
         if (errNote) errNote.classList.add("hidden");
-        const card = document.getElementById("card-ac1");
+        const card = btn.closest(".bars-active-card, .item-card");
         const hasScore = getAcChoice("ac1") !== null;
         if (card && hasScore) {
           card.classList.remove("item-invalid");
-          if (!barsExpandAll) card.classList.add("collapsed");
+          if (!barsExpandAll) {
+            completeAndAdvance("ac1");
+            return;
+          }
         }
         const foldBtn = card && card.querySelector("[data-ac1-note-collapse]");
-        if (foldBtn) foldBtn.classList.toggle("hidden", !hasScore || barsExpandAll);
-        updatePageProgressPill(targetId, options);
+        if (foldBtn) foldBtn.classList.toggle("hidden", !hasScore);
+        refreshRingHeader();
       });
     });
 
-    appRoot.querySelectorAll("[data-ac1-note-collapse]").forEach((btn) => {
+    mount.querySelectorAll("[data-ac1-note-collapse]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const card = document.getElementById("card-ac1");
-        if (card && getAcChoice("ac1") !== null && getAc1Note().trim().length > 0) {
-          card.classList.add("collapsed");
+        if (getAcChoice("ac1") !== null && getAc1Note().trim().length > 0) {
+          completeAndAdvance("ac1");
         }
       });
     });
 
-    appRoot.querySelectorAll("textarea[data-ac1-note]").forEach((ta) => {
+    mount.querySelectorAll("textarea[data-ac1-note]").forEach((ta) => {
       ta.addEventListener("input", (e) => {
         const val = e.target.value;
         setAc1Note(val);
         const trimmed = val.trim();
-        const card = document.getElementById("card-ac1");
+        const card = ta.closest(".bars-active-card, .item-card");
         const noneBtn = card && card.querySelector("[data-ac1-note-none]");
         if (noneBtn) noneBtn.classList.toggle("active", trimmed === "-");
         const errNote = document.getElementById("err-note-ac1");
@@ -2577,39 +2690,14 @@
         const hasScore = getAcChoice("ac1") !== null;
         if (card && hasScore && trimmed.length > 0) card.classList.remove("item-invalid");
         const foldBtn = card && card.querySelector("[data-ac1-note-collapse]");
-        if (foldBtn) foldBtn.classList.toggle("hidden", !(hasScore && trimmed.length > 0) || barsExpandAll);
-        updatePageProgressPill(targetId, options);
+        if (foldBtn) foldBtn.classList.toggle("hidden", !(hasScore && trimmed.length > 0));
+        refreshRingHeader();
       });
     });
 
-    appRoot.querySelectorAll("[data-expand-card]").forEach((el) => {
-      el.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const card = document.getElementById(el.dataset.expandCard);
-        if (card) card.classList.remove("collapsed");
-      });
-    });
-
-    const btnToggleExpand = document.getElementById("btn-toggle-bars-expand");
-    if (btnToggleExpand) {
-      btnToggleExpand.addEventListener("click", () => {
-        barsExpandAll = !barsExpandAll;
-        btnToggleExpand.textContent = barsExpandAll ? "Mode Ringkas" : "Buka Semua";
-        appRoot.querySelectorAll(".item-card").forEach((card) => {
-          if (barsExpandAll) {
-            card.classList.remove("collapsed");
-          } else {
-            const hasChecked = Boolean(card.querySelector('input[type="radio"]:checked'));
-            const ta = card.querySelector("textarea[data-note-item], textarea[data-ac1-note]");
-            const noteReady = !ta || ta.value.trim().length > 0;
-            if (hasChecked && noteReady) card.classList.add("collapsed");
-          }
-        });
-      });
-    }
-
-    appRoot.querySelectorAll("[data-note-none]").forEach((btn) => {
+    mount.querySelectorAll("[data-note-none]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (isCompletingAnim) return;
         const itemId = btn.dataset.noteNone;
         setItemNote(targetId, itemId, "-");
         const ta = document.getElementById(`note-input-${itemId}`);
@@ -2617,35 +2705,37 @@
         btn.classList.add("active");
         const errNote = document.getElementById(`err-note-${itemId}`);
         if (errNote) errNote.classList.add("hidden");
-        const card = document.getElementById(`card-${itemId}`);
+        const card = btn.closest(".bars-active-card, .item-card");
         const hasScore = getRating(targetId, itemId) !== null;
         if (card && hasScore) {
           card.classList.remove("item-invalid");
-          if (!barsExpandAll) card.classList.add("collapsed");
+          if (!barsExpandAll) {
+            completeAndAdvance(itemId);
+            return;
+          }
         }
         const foldBtn = card && card.querySelector(`[data-note-collapse="${itemId}"]`);
-        if (foldBtn) foldBtn.classList.toggle("hidden", !hasScore || barsExpandAll);
-        updatePageProgressPill(targetId, options);
+        if (foldBtn) foldBtn.classList.toggle("hidden", !hasScore);
+        refreshRingHeader();
       });
     });
 
-    appRoot.querySelectorAll("[data-note-collapse]").forEach((btn) => {
+    mount.querySelectorAll("[data-note-collapse]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const itemId = btn.dataset.noteCollapse;
-        const card = document.getElementById(`card-${itemId}`);
-        if (card && getRating(targetId, itemId) !== null && getItemNote(targetId, itemId).trim().length > 0) {
-          card.classList.add("collapsed");
+        if (getRating(targetId, itemId) !== null && getItemNote(targetId, itemId).trim().length > 0) {
+          completeAndAdvance(itemId);
         }
       });
     });
 
-    appRoot.querySelectorAll("textarea[data-note-item]").forEach((ta) => {
+    mount.querySelectorAll("textarea[data-note-item]").forEach((ta) => {
       ta.addEventListener("input", (e) => {
         const itemId = e.target.dataset.noteItem;
         const val = e.target.value;
         setItemNote(e.target.dataset.noteTarget, itemId, val);
         const trimmed = val.trim();
-        const card = document.getElementById(`card-${itemId}`);
+        const card = ta.closest(".bars-active-card, .item-card");
         const noneBtn = card && card.querySelector(`[data-note-none="${itemId}"]`);
         if (noneBtn) noneBtn.classList.toggle("active", trimmed === "-");
         const errNote = document.getElementById(`err-note-${itemId}`);
@@ -2653,10 +2743,47 @@
         const hasScore = getRating(targetId, itemId) !== null;
         if (card && hasScore && trimmed.length > 0) card.classList.remove("item-invalid");
         const foldBtn = card && card.querySelector(`[data-note-collapse="${itemId}"]`);
-        if (foldBtn) foldBtn.classList.toggle("hidden", !(hasScore && trimmed.length > 0) || barsExpandAll);
-        updatePageProgressPill(targetId, options);
+        if (foldBtn) foldBtn.classList.toggle("hidden", !(hasScore && trimmed.length > 0));
+        refreshRingHeader();
       });
     });
+
+    const btnToggleExpand = document.getElementById("btn-toggle-bars-expand");
+    if (btnToggleExpand) {
+      btnToggleExpand.addEventListener("click", () => {
+        barsExpandAll = !barsExpandAll;
+        if (!barsExpandAll) {
+          const entries = getBarsEntries(targetId, options);
+          const firstIncomplete = entries.find((e) => !e.isComplete);
+          fs.activeId = firstIncomplete ? firstIncomplete.id : null;
+        }
+        renderBarsChecklist(targetId, options);
+      });
+    }
+
+    mount.querySelectorAll("[data-bars-activate]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        fs.activeId = btn.dataset.barsActivate;
+        fs.justEnteredId = fs.activeId;
+        renderBarsChecklist(targetId, options);
+      });
+    });
+
+    const btnDoneToggle = document.getElementById("btn-bars-done-toggle");
+    if (btnDoneToggle) {
+      btnDoneToggle.addEventListener("click", () => {
+        fs.doneDrawerOpen = !fs.doneDrawerOpen;
+        const list = document.getElementById("bars-done-list");
+        const chev = btnDoneToggle.querySelector(".bars-done-chevron");
+        if (list) list.classList.toggle("hidden", !fs.doneDrawerOpen);
+        if (chev) chev.classList.toggle("open", fs.doneDrawerOpen);
+        btnDoneToggle.setAttribute("aria-expanded", String(fs.doneDrawerOpen));
+      });
+    }
+  }
+
+  function bindRubricAndOverallInteractions(targetId, options) {
+    renderBarsChecklist(targetId, options);
 
     appRoot.querySelectorAll("[data-star-val]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2691,68 +2818,44 @@
         updatePageProgressPill(targetId, options);
       });
     });
-
-    appRoot.querySelectorAll("[data-note-toggle]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const itemId = btn.dataset.noteToggle;
-        const box = document.getElementById(`note-box-${itemId}`);
-        if (!box) return;
-        const willOpen = box.classList.contains("hidden");
-        box.classList.toggle("hidden", !willOpen);
-        btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-        btn.textContent = willOpen
-          ? "− Sembunyikan catatan tambahan"
-          : "+ Tambah catatan khusus untuk butir ini (opsional)";
-        if (willOpen) {
-          const ta = document.getElementById(`note-input-${itemId}`);
-          if (ta) ta.focus();
-        }
-      });
-    });
-
-    appRoot.querySelectorAll("textarea[data-note-item]").forEach((ta) => {
-      ta.addEventListener("input", (e) => {
-        setItemNote(e.target.dataset.noteTarget, e.target.dataset.noteItem, e.target.value);
-      });
-    });
   }
 
   function validateRubricAndOverallStep(targetId, options) {
-    const cls = getSelectedClass();
-    const items = getClassItems(cls);
-    const withNotes = Boolean(options && options.withNotes);
-    const includeAc1 = Boolean(options && options.includeAc1);
+    const entries = getBarsEntries(targetId, options);
+    const missingEntries = entries.filter((e) => !e.isComplete);
     let firstMissingEl = null;
-    items.forEach((item) => {
-      const card = document.getElementById(`card-${item.id}`);
-      const err = document.getElementById(`err-${item.id}`);
-      const errNote = document.getElementById(`err-note-${item.id}`);
-      const scoreOk = getRating(targetId, item.id) !== null;
-      const noteOk = !withNotes || getItemNote(targetId, item.id).trim().length > 0;
-      const ok = scoreOk && noteOk;
-      if (card) {
-        card.classList.toggle("item-invalid", !ok);
-        if (!ok) card.classList.remove("collapsed");
-      }
-      if (err) err.classList.toggle("hidden", scoreOk);
-      if (errNote) errNote.classList.toggle("hidden", noteOk);
-      if (!ok && !firstMissingEl) firstMissingEl = card;
-    });
 
-    if (includeAc1) {
-      const acCard = document.getElementById("card-ac1");
-      const acErr = document.getElementById("err-ac1");
-      const acNoteErr = document.getElementById("err-note-ac1");
-      const acScoreOk = getAcChoice("ac1") !== null;
-      const acNoteOk = getAc1Note().trim().length > 0;
-      const acOk = acScoreOk && acNoteOk;
-      if (acCard) {
-        acCard.classList.toggle("item-invalid", !acOk);
-        if (!acOk) acCard.classList.remove("collapsed");
+    if (missingEntries.length > 0) {
+      if (!barsExpandAll) {
+        const firstMissing = missingEntries[0];
+        if (!barsFocusState[targetId]) {
+          barsFocusState[targetId] = { activeId: firstMissing.id, doneDrawerOpen: true, justEnteredId: null };
+        } else {
+          barsFocusState[targetId].activeId = firstMissing.id;
+        }
+        renderBarsChecklist(targetId, options);
+        const activeCard = document.getElementById("bars-active-card");
+        const err = document.getElementById(`err-${firstMissing.id}`);
+        const errNote = document.getElementById(`err-note-${firstMissing.id}`);
+        const scoreOk = firstMissing.score !== null;
+        const noteOk = !firstMissing.requiresNote || firstMissing.note.trim().length > 0;
+        if (activeCard) activeCard.classList.add("item-invalid");
+        if (err) err.classList.toggle("hidden", scoreOk);
+        if (errNote) errNote.classList.toggle("hidden", noteOk);
+        firstMissingEl = activeCard;
+      } else {
+        missingEntries.forEach((entry) => {
+          const card = document.getElementById(`card-${entry.id}`);
+          const err = document.getElementById(`err-${entry.id}`);
+          const errNote = document.getElementById(`err-note-${entry.id}`);
+          const scoreOk = entry.score !== null;
+          const noteOk = !entry.requiresNote || entry.note.trim().length > 0;
+          if (card) card.classList.add("item-invalid");
+          if (err) err.classList.toggle("hidden", scoreOk);
+          if (errNote) errNote.classList.toggle("hidden", noteOk);
+          if (!firstMissingEl) firstMissingEl = card;
+        });
       }
-      if (acErr) acErr.classList.toggle("hidden", acScoreOk);
-      if (acNoteErr) acNoteErr.classList.toggle("hidden", acNoteOk);
-      if (!acOk && !firstMissingEl) firstMissingEl = acCard;
     }
 
     (CFG.GENERAL_ASPECTS || []).forEach((asp) => {

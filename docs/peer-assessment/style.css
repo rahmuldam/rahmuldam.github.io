@@ -2273,6 +2273,259 @@ textarea {
   color: var(--text);
 }
 
+/* BARS Progressive Focus Checklist (inspired by ToleMetri) */
+.bars-checklist-shell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+
+.bars-checklist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.95rem 1.15rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.bars-ring-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.bars-ring-box {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.bars-ring-svg {
+  width: 36px;
+  height: 36px;
+  display: block;
+}
+
+.bars-ring-track {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 3;
+}
+
+.bars-ring-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 420ms cubic-bezier(0.22, 1, 0.36, 1), stroke 220ms ease;
+}
+
+.bars-ring-check {
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.7);
+  transform-origin: 50% 50%;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.bars-ring-box.is-complete .bars-ring-fill {
+  stroke: var(--success);
+}
+
+.bars-ring-box.is-complete .bars-ring-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bars-ring-title {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.bars-ring-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 0.1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bars-active-card {
+  padding: 1.1rem 1.15rem;
+  background: color-mix(in srgb, var(--accent-color) 4%, var(--surface-card));
+  border-bottom: 1px solid var(--border);
+  transition: opacity 250ms ease, transform 250ms ease;
+}
+
+.bars-active-card.item-invalid {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.bars-active-card.bars-entering {
+  animation: barsEnterIn 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bars-active-card.bars-completing {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+
+@keyframes barsEnterIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bars-queue-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.bars-queue-row,
+.bars-done-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.72rem 1.15rem;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.bars-queue-row:last-child,
+.bars-done-row:last-child {
+  border-bottom: none;
+}
+
+.bars-queue-row:hover,
+.bars-done-row:hover {
+  background: var(--surface-muted);
+}
+
+.bars-queue-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.bars-row-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bars-done-drawer {
+  border-top: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.bars-done-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.65rem 1.15rem;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bars-done-toggle:hover {
+  color: var(--text);
+}
+
+.bars-done-chevron {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s ease;
+}
+
+.bars-done-chevron.open {
+  transform: rotate(180deg);
+}
+
+.bars-done-list {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.bars-done-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success);
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bars-done-row .bars-row-title {
+  color: var(--text-secondary);
+}
+
+.bars-expanded-list {
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.bars-expanded-card {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bars-ring-fill,
+  .bars-ring-check,
+  .bars-active-card {
+    transition: none;
+  }
+  .bars-active-card.bars-entering {
+    animation: none;
+  }
+}
+
 .bars-toolbar {
   display: flex;
   align-items: center;
