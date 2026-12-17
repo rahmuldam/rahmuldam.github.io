@@ -2519,10 +2519,6 @@
     aspects.forEach((asp) => {
       if (getAspectScore(targetId, asp.id) !== null) done += 1;
     });
-    if (includeAc1) {
-      total += 1;
-      if (getAcChoice("ac1") !== null && getAc1Note().trim().length > 0) done += 1;
-    }
     if (includeTesis) {
       total += 1;
       const diag = getDiagnostic(targetId);
@@ -2898,7 +2894,7 @@
           : ""
       }
 
-      <div class="vignette-sticky" id="vignette-sticky" style="border-left-color: ${escapeHtml(getVignetteColor(v.id, cls))}; --member-color: ${escapeHtml(getVignetteColor(v.id, cls))};">
+      <div class="vignette-sticky ${storyCollapsed ? "" : "story-open"}" id="vignette-sticky" style="border-left-color: ${escapeHtml(getVignetteColor(v.id, cls))}; --member-color: ${escapeHtml(getVignetteColor(v.id, cls))};">
         <div class="vignette-sticky-header">
           <div class="target-banner-inner">
             <div class="target-avatar target-avatar-member" aria-hidden="true">${escapeHtml(getInitials(v.name))}</div>
@@ -2933,7 +2929,6 @@
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
         <button type="button" id="btn-next" class="btn btn-primary">Lanjut &rarr;</button>
       </div>
-      ${renderPageProgressPillHtml(v.id, {})}
     `;
 
     appRoot.innerHTML = html;
@@ -2941,9 +2936,11 @@
 
     const btnToggle = document.getElementById("btn-toggle-story");
     const storyBody = document.getElementById("vignette-story-body");
+    const stickyCard = document.getElementById("vignette-sticky");
     btnToggle.addEventListener("click", () => {
       storyCollapsed = !storyCollapsed;
       storyBody.classList.toggle("hidden", storyCollapsed);
+      if (stickyCard) stickyCard.classList.toggle("story-open", !storyCollapsed);
       btnToggle.setAttribute("aria-expanded", String(!storyCollapsed));
       btnToggle.textContent = storyCollapsed ? "Tampilkan Cerita" : "Sembunyikan Cerita";
     });
@@ -3069,6 +3066,7 @@
       refHtml,
       infoHtml,
       errorAlertText,
+      unitLabel = "Proses",
       onBindExtra
     } = cfg;
 
@@ -3211,19 +3209,19 @@
 
     const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
     const isFocusedMulti = !isListMode && stages.length > 1;
-    const prevBtnLabel = isFocusedMulti && safeIdx > 0 ? "&larr; Tahap Sebelumnya" : "&larr; Sebelumnya";
-    const nextBtnLabel = isFocusedMulti && safeIdx < stages.length - 1 ? "Tahap Berikutnya &rarr;" : nextLabel;
+    const prevBtnLabel = isFocusedMulti && safeIdx > 0 ? `&larr; ${unitLabel} Sebelumnya` : "&larr; Sebelumnya";
+    const nextBtnLabel = isFocusedMulti && safeIdx < stages.length - 1 ? `${unitLabel} Berikutnya &rarr;` : nextLabel;
 
     appRoot.innerHTML = `
       ${bannerHtml}
       ${refHtml || ""}
       <p class="instruction-strip">${infoHtml}</p>
       <div class="csa-toolbar">
-        <div class="csa-stage-nav" aria-label="Pilih tahap distribusi poin">${navPillsHtml}</div>
+        <div class="csa-stage-nav" aria-label="Pilih ${escapeHtml(unitLabel.toLowerCase())} distribusi poin">${navPillsHtml}</div>
         <div class="csa-toolbar-right">
-          ${isFocusedMulti ? `<span class="deck-counter">Tahap ${safeIdx + 1}/${stages.length}</span>` : ""}
+          ${isFocusedMulti ? `<span class="deck-counter">${escapeHtml(unitLabel)} ${safeIdx + 1}/${stages.length}</span>` : ""}
           <button type="button" id="btn-csa-toggle-mode" class="btn btn-secondary btn-small">
-            ${isListMode ? "Mode Fokus (1 Tahap)" : "Lihat Semua Tahap"}
+            ${isListMode ? `Mode Fokus (1 ${escapeHtml(unitLabel)})` : `Lihat Semua ${escapeHtml(unitLabel)}`}
           </button>
         </div>
       </div>
@@ -3461,6 +3459,7 @@
       refHtml: renderVignetteRefCardHtml(cls),
       infoHtml: `Geser <em>slider</em>, ketik angka, atau klik <strong>&minus; / +</strong> untuk membagikan total <strong>${totalPts} poin</strong> di antara ketiga tokoh kasus (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata).`,
       errorAlertText: `Mohon pastikan setiap klaster berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
+      unitLabel: "Klaster",
       onBindExtra: bindVignetteRefToggle
     });
   }
@@ -4045,7 +4044,6 @@
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
         <button type="button" id="btn-next" class="btn btn-primary">Lanjut &rarr;</button>
       </div>
-      ${renderPageProgressPillHtml(peerName, { withNotes: true, includeAc1: includeAc1, includeTesis: askTesis })}
     `;
 
     appRoot.innerHTML = html;
@@ -4140,7 +4138,6 @@
         <button type="button" id="btn-prev" class="btn btn-secondary">&larr; Sebelumnya</button>
         <button type="button" id="btn-next" class="btn btn-primary">${nextLabel}</button>
       </div>
-      ${renderPageProgressPillHtml(step.targetId, {})}
     `;
 
     appRoot.innerHTML = html;
@@ -4279,7 +4276,8 @@
       `,
       refHtml: "",
       infoHtml: `Geser <em>slider</em>, ketik angka, atau klik <strong>&minus; / +</strong> untuk membagikan total <strong>${totalPts} poin</strong> kepada seluruh anggota (termasuk <strong>Anda sendiri</strong>; angka <strong>0</strong> diperbolehkan, tidak boleh sama rata).`,
-      errorAlertText: `Mohon pastikan setiap tahap proyek berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
+      errorAlertText: `Mohon pastikan setiap proses proyek berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
+      unitLabel: "Proses",
       onBindExtra: null
     });
   }
@@ -4297,8 +4295,9 @@
         if (!ok) allComplete = false;
         rows.push({
           idx,
-          jenis: "Profil Kasus (Rubrik)",
-          nama: `${s.vignette.id} — ${s.vignette.name}`,
+          group: "fiktif",
+          jenis: "Fiktif · Rubrik & Bintang",
+          nama: s.vignette.name,
           ok
         });
       } else if (s.type === "vignette_csa") {
@@ -4306,8 +4305,9 @@
         if (!ok) allComplete = false;
         rows.push({
           idx,
-          jenis: "Profil Kasus (Distribusi Poin)",
-          nama: `Pembagian ${getVigCsaTotalPoints(cls)} Poin (K1–K${getVignetteClusters(cls).length})`,
+          group: "fiktif",
+          jenis: "Fiktif · Distribusi Poin",
+          nama: `Distribusi ${getVigCsaTotalPoints(cls)} Poin (K1–K${getVignetteClusters(cls).length})`,
           ok
         });
       } else if (s.type === "vignette_mfdpm") {
@@ -4315,7 +4315,8 @@
         if (!ok) allComplete = false;
         rows.push({
           idx,
-          jenis: "Profil Kasus (Perbandingan)",
+          group: "fiktif",
+          jenis: "Fiktif · Perbandingan",
           nama: `${s.pair.leftName} vs. ${s.pair.rightName}`,
           ok
         });
@@ -4324,7 +4325,8 @@
         if (!ok) allComplete = false;
         rows.push({
           idx,
-          jenis: "Rekan",
+          group: "kelompok",
+          jenis: "Kelompok · Rubrik & Bintang",
           nama: s.peerName,
           ok
         });
@@ -4333,7 +4335,8 @@
         if (!ok) allComplete = false;
         rows.push({
           idx,
-          jenis: "Diri Sendiri",
+          group: "kelompok",
+          jenis: "Kelompok · Diri Sendiri",
           nama: state.raterName,
           ok
         });
@@ -4342,7 +4345,8 @@
         if (!ok) allComplete = false;
         rows.push({
           idx,
-          jenis: "Perbandingan",
+          group: "kelompok",
+          jenis: "Kelompok · Perbandingan",
           nama: `${s.pair.left} vs. ${s.pair.right}`,
           ok
         });
@@ -4351,33 +4355,46 @@
         if (!ok) allComplete = false;
         rows.push({
           idx,
-          jenis: "Distribusi Poin",
-          nama: `Pembagian ${getCsaTotalPoints(cls)} Poin (${getItemRangeText(cls)})`,
+          group: "kelompok",
+          jenis: "Kelompok · Distribusi Poin",
+          nama: `Distribusi ${getCsaTotalPoints(cls)} Poin (${getItemRangeText(cls)})`,
           ok
         });
       }
     });
 
-    const tableRowsHtml = rows
-      .map(
-        (r) => `
-          <tr>
-            <td><strong>${escapeHtml(r.nama)}</strong>${r.jenis === "Diri Sendiri" ? ' <span class="self-badge">Anda</span>' : ""}</td>
-            <td>${escapeHtml(r.jenis)}</td>
-            <td>
-              <span class="status-badge ${r.ok ? "status-ok" : "status-missing"}">
-                ${r.ok ? "Lengkap" : "Belum lengkap"}
-              </span>
-            </td>
-            <td style="text-align:right;">
-              <button type="button" class="btn btn-secondary btn-small" data-jump="${r.idx}">
-                Ubah
-              </button>
-            </td>
-          </tr>
-        `
-      )
-      .join("");
+    const renderReviewRows = (list) =>
+      list
+        .map(
+          (r) => `
+            <tr>
+              <td><strong>${escapeHtml(r.nama)}</strong>${r.jenis === "Kelompok · Diri Sendiri" ? ' <span class="self-badge">Anda</span>' : ""}</td>
+              <td>${escapeHtml(r.jenis)}</td>
+              <td>
+                <span class="status-badge ${r.ok ? "status-ok" : "status-missing"}">
+                  ${r.ok ? "Lengkap" : "Belum lengkap"}
+                </span>
+              </td>
+              <td style="text-align:right;">
+                <button type="button" class="btn btn-secondary btn-small" data-jump="${r.idx}">
+                  Ubah
+                </button>
+              </td>
+            </tr>
+          `
+        )
+        .join("");
+
+    const fiktifRows = rows.filter((r) => r.group === "fiktif");
+    const kelompokRows = rows.filter((r) => r.group === "kelompok");
+    const tableRowsHtml = [
+      fiktifRows.length > 0
+        ? `<tr class="review-group-row"><td colspan="4">Tahap 1 &middot; Kasus Fiktif</td></tr>${renderReviewRows(fiktifRows)}`
+        : "",
+      kelompokRows.length > 0
+        ? `<tr class="review-group-row"><td colspan="4">Tahap 2 &middot; Kelompok Anda</td></tr>${renderReviewRows(kelompokRows)}`
+        : ""
+    ].join("");
 
     const previewBanner = !liveAuth
       ? `
