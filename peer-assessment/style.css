@@ -146,10 +146,8 @@ code,
 .csa-input,
 .csa-status-pill,
 .csa-stage-pill,
-.deck-dot-btn,
 .deck-counter,
-.step-dot,
-.page-progress-pill {
+.step-dot {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -209,14 +207,6 @@ code,
   color: var(--text);
   line-height: 1.1;
   white-space: nowrap;
-}
-
-.site-header .subtitle {
-  margin: 0.12rem 0 0;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  line-height: 1.25;
 }
 
 .header-actions {
@@ -813,7 +803,7 @@ textarea {
 .item-title {
   margin: 0;
   font-size: 1.04rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--text);
 }
@@ -1568,6 +1558,8 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
 
 .actions-bar .btn-primary:not(#btn-submit) {
   color: var(--text);
+  margin-left: auto;
+  text-align: right;
 }
 
 .actions-bar .btn-secondary:hover:not(:disabled),
@@ -2042,7 +2034,7 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
 
 .identity-profile-name {
   font-size: 1.04rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   line-height: 1.25;
 }
@@ -2166,17 +2158,17 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
 }
 
 .stage-map-kicker {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: -0.01em;
   color: var(--accent);
-  margin-bottom: 0.15rem;
+  margin-bottom: 0.18rem;
 }
 
 .stage-map-title {
   font-size: 1.1rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text);
   margin-bottom: 0.2rem;
 }
@@ -2258,33 +2250,6 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
   background: var(--accent-soft);
 }
 
-/* Floating Micro-Progress Pill (BARS pages) */
-.page-progress-pill {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 40;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0.85rem;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1.5px solid var(--border-strong);
-  box-shadow: var(--shadow);
-  font-size: 0.8rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.page-progress-pill.complete {
-  background: var(--success-bg);
-  border-color: var(--success);
-  color: var(--success);
-}
-
 /* CSA Segmented Distribution Bar & Color Dot */
 .csa-dist-bar {
   display: flex;
@@ -2313,10 +2278,10 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
 /* Smart Tabbed Story Viewer & Phase Tags */
 .vig-phase-tag {
   display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: -0.01em;
   color: var(--accent);
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
@@ -2890,32 +2855,6 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
   display: flex;
   flex-wrap: wrap;
   gap: 0.32rem;
-}
-
-.deck-dot-btn {
-  padding: 0.22rem 0.52rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.deck-dot-btn.answered {
-  background: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success);
-}
-
-.deck-dot-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* === TD-3 RECESSED 4-QUADRANT ARENA & PROPORTIONAL CARD TINT === */
@@ -3781,10 +3720,6 @@ html[data-rahmuldam-theme="dark"] .identity-glow {
     font-size: 1.04rem;
   }
 
-  .site-header .subtitle {
-    display: none;
-  }
-
   .card,
   .item-card,
   .overall-card,
@@ -3856,12 +3791,29 @@ html[data-rahmuldam-theme="dark"] .identity-glow {
     align-items: center;
   }
 
+  .actions-bar:has(#btn-submit) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .actions-bar .btn-secondary,
+  .actions-bar .btn-primary:not(#btn-submit) {
+    font-size: 0.85rem;
+  }
+
   .actions-bar .btn:not(#btn-submit) {
     width: auto;
   }
 
   .actions-bar #btn-submit {
     width: 100%;
+  }
+
+  .btn-inline-ghost,
+  .btn-link-subtle {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
   }
 
   .review-table th:nth-child(2),
@@ -3897,11 +3849,6 @@ html[data-rahmuldam-theme="dark"] .identity-glow {
     font-size: 0.68rem;
     white-space: nowrap;
     overflow: visible;
-  }
-
-  .deck-dot-btn {
-    min-height: 34px;
-    padding: 0.3rem 0.65rem;
   }
 
   .btn-note-none {
@@ -4067,13 +4014,6 @@ html[data-rahmuldam-theme="dark"] .identity-glow {
 
   .bars-active-card {
     padding: 0.95rem 0.9rem;
-  }
-
-  .page-progress-pill {
-    right: 0.75rem;
-    bottom: 0.75rem;
-    font-size: 0.75rem;
-    padding: 0.38rem 0.72rem;
   }
 
   .csa-toolbar {

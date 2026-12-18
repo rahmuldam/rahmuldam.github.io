@@ -14,7 +14,6 @@
 
 window.PEER_ASSESSMENT_CONFIG = {
   siteTitle: "Peer Assessment",
-  siteSubtitle: "Menilai dalam Kelompok",
 
   // Tempel Google OAuth 2.0 Client ID (akhiran .apps.googleusercontent.com)
   // Jika masih kosong (atau appsScriptUrl kelas masih kosong), form berjalan dalam Mode Pratinjau Lokal

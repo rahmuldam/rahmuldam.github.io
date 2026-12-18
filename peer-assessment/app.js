@@ -1633,6 +1633,18 @@
     wrap.appendChild(menu);
     selectEl.parentNode.insertBefore(wrap, selectEl.nextSibling);
 
+    const assocLabel = selectEl.id ? document.querySelector(`label[for="${selectEl.id}"]`) : null;
+    if (assocLabel) {
+      if (!assocLabel.id) assocLabel.id = `${selectEl.id}-label`;
+      trigger.setAttribute("aria-labelledby", assocLabel.id);
+      assocLabel.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        trigger.focus();
+        toggleMenu(true);
+      });
+    }
+
     if (!customSelectDocBound) {
       customSelectDocBound = true;
       document.addEventListener("click", (e) => {
