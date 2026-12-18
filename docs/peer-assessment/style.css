@@ -1554,12 +1554,25 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
 
 .actions-bar .btn-secondary {
   color: var(--text-secondary);
+  text-align: left;
+  justify-content: flex-start;
 }
 
 .actions-bar .btn-primary:not(#btn-submit) {
   color: var(--text);
   margin-left: auto;
   text-align: right;
+  justify-content: flex-end;
+}
+
+.actions-bar .nav-arrow {
+  flex: none;
+  line-height: 1;
+}
+
+.actions-bar .nav-label {
+  display: block;
+  line-height: 1.25;
 }
 
 .actions-bar .btn-secondary:hover:not(:disabled),
@@ -3787,8 +3800,10 @@ html[data-rahmuldam-theme="dark"] .identity-glow {
 
   .actions-bar {
     flex-direction: row;
+    flex-wrap: nowrap;
     justify-content: space-between;
     align-items: center;
+    gap: 0.75rem;
   }
 
   .actions-bar:has(#btn-submit) {
@@ -3798,7 +3813,11 @@ html[data-rahmuldam-theme="dark"] .identity-glow {
 
   .actions-bar .btn-secondary,
   .actions-bar .btn-primary:not(#btn-submit) {
-    font-size: 0.85rem;
+    white-space: normal;
+    max-width: 48%;
+    min-width: 0;
+    font-size: 0.86rem;
+    gap: 0.35rem;
   }
 
   .actions-bar .btn:not(#btn-submit) {

@@ -1481,6 +1481,8 @@
       renderReviewStep();
     }
 
+    formatNavButtons();
+
     if (shouldAnimate) {
       appRoot.classList.remove("step-enter");
       void appRoot.offsetWidth;
@@ -1488,6 +1490,19 @@
     } else {
       appRoot.classList.remove("step-enter");
     }
+  }
+
+  function formatNavButtons() {
+    appRoot.querySelectorAll(".actions-bar .btn-secondary, .actions-bar .btn-primary:not(#btn-submit)").forEach((btn) => {
+      const txt = (btn.textContent || "").trim();
+      if (txt.startsWith("\u2190")) {
+        const rest = txt.slice(1).trim();
+        btn.innerHTML = `<span class="nav-arrow" aria-hidden="true">&larr;</span><span class="nav-label">${escapeHtml(rest)}</span>`;
+      } else if (txt.endsWith("\u2192")) {
+        const rest = txt.slice(0, -1).trim();
+        btn.innerHTML = `<span class="nav-label">${escapeHtml(rest)}</span><span class="nav-arrow" aria-hidden="true">&rarr;</span>`;
+      }
+    });
   }
 
   let customSelectDocBound = false;
