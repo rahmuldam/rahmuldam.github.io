@@ -3623,8 +3623,12 @@
     let mainAreaHtml = "";
     if (ds.listMode) {
       const cardsHtml = cards
-        .map((c) => `
-          <article class="mfdpm-card" id="deck-list-card-${escapeHtml(c.id)}">
+        .map((c) => {
+          const curVal = c.getVal();
+          return `
+          <article class="mfdpm-card" id="deck-list-card-${escapeHtml(c.id)}" ${curVal !== null ? `data-score-tint="${curVal}"` : ""}>
+            <div class="deck-card-tint-layer" aria-hidden="true"></div>
+            <div class="deck-card-ratio-bar" aria-hidden="true"></div>
             <div class="item-header">
               <span class="item-code">${escapeHtml(c.code)}</span>
               <h3 class="item-title">${c.title}</h3>
@@ -3636,7 +3640,8 @@
               Pilih salah satu pembagian poin untuk ${escapeHtml(c.code)}.
             </div>
           </article>
-        `)
+        `;
+        })
         .join("");
       mainAreaHtml = `
         <div class="deck-topbar">
@@ -3982,6 +3987,7 @@
           const listCard = document.getElementById(`deck-list-card-${cardId}`);
           if (listCard) {
             listCard.classList.remove("item-invalid");
+            listCard.setAttribute("data-score-tint", String(catY));
             const err = document.getElementById(`deck-list-err-${cardId}`);
             if (err) err.classList.add("hidden");
             listCard.querySelectorAll("[data-deck-cat]").forEach((b) => {
@@ -3990,6 +3996,11 @@
               b.setAttribute("aria-pressed", sel ? "true" : "false");
             });
           }
+          const nextRatio = computeScoreRatio();
+          const barL = document.getElementById("mfdpm-bar-left");
+          const barR = document.getElementById("mfdpm-bar-right");
+          if (barL) barL.style.width = `${nextRatio.leftPct.toFixed(1)}%`;
+          if (barR) barR.style.width = `${nextRatio.rightPct.toFixed(1)}%`;
           const cntEl = appRoot.querySelector(".deck-counter");
           if (cntEl) cntEl.textContent = `${visibleCards.filter((c) => c.getVal() !== null).length} / ${visibleCards.length} terisi`;
           return;
