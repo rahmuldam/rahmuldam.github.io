@@ -1365,7 +1365,8 @@
   function updateHeaderAndProgress() {
     const cls = getSelectedClass();
     document.getElementById("site-title").textContent = CFG.siteTitle;
-    document.getElementById("site-subtitle").textContent = CFG.siteSubtitle;
+    const subtitleEl = document.getElementById("site-subtitle");
+    if (subtitleEl) subtitleEl.textContent = CFG.siteSubtitle || "";
 
     if (submittedReceipt) {
       progressWrapper.classList.add("hidden");
@@ -1494,6 +1495,8 @@
     document.querySelectorAll(".custom-select.is-open").forEach((wrap) => {
       if (wrap === exceptWrap) return;
       wrap.classList.remove("is-open");
+      const fg = wrap.closest(".form-group");
+      if (fg) fg.classList.remove("has-open-select");
       const trig = wrap.querySelector(".custom-select-trigger");
       const menu = wrap.querySelector(".custom-select-menu");
       if (trig) trig.setAttribute("aria-expanded", "false");
@@ -1574,13 +1577,16 @@
     const toggleMenu = (open) => {
       if (selectEl.disabled) return;
       const willOpen = typeof open === "boolean" ? open : !wrap.classList.contains("is-open");
+      const fg = wrap.closest(".form-group");
       if (willOpen) {
         closeAllCustomSelects(wrap);
         wrap.classList.add("is-open");
+        if (fg) fg.classList.add("has-open-select");
         menu.classList.remove("hidden");
         trigger.setAttribute("aria-expanded", "true");
       } else {
         wrap.classList.remove("is-open");
+        if (fg) fg.classList.remove("has-open-select");
         menu.classList.add("hidden");
         trigger.setAttribute("aria-expanded", "false");
       }
@@ -4734,7 +4740,7 @@
         </div>
       `,
       refHtml: "",
-      infoHtml: `Geser <em>slider</em>, ketik angka, atau klik <strong>&minus; / +</strong> untuk membagikan total <strong>${totalPts} poin</strong> kepada seluruh anggota (termasuk <strong>Anda sendiri</strong>; angka <strong>0</strong> diperbolehkan, tidak boleh sama rata).`,
+      infoHtml: `Geser <em>slider</em>, ketik angka, atau klik <strong>&minus; / +</strong> untuk membagikan total <strong>${totalPts} poin</strong> kepada seluruh anggota (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata).`,
       errorAlertText: `Mohon pastikan setiap proses proyek berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
       unitLabel: "Proses",
       onBindExtra: null
