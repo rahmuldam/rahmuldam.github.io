@@ -1521,6 +1521,9 @@
         <div class="identity-glow ig-3" aria-hidden="true"></div>
         <div class="identity-glow ig-4" aria-hidden="true"></div>
         <div class="identity-glow ig-5" aria-hidden="true"></div>
+        <div class="identity-glow ig-6" aria-hidden="true"></div>
+        <div class="identity-glow ig-7" aria-hidden="true"></div>
+        <div class="identity-glow ig-8" aria-hidden="true"></div>
         <h2>Pilih Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
           ${
