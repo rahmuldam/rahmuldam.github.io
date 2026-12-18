@@ -4346,7 +4346,10 @@
     const cls = getSelectedClass();
     const pair = step.pair;
     const dims = getVigMfdpmDimensions(cls);
-    const nextLabel = getNextStepLabel(steps[currentStepIndex + 1]);
+    const isLastVigMfdpm = step.indexInPhase === step.totalInPhase;
+    const nextLabel = isLastVigMfdpm
+      ? getNextStepLabel(steps[currentStepIndex + 1])
+      : "Pasangan Berikutnya &rarr;";
 
     renderMfdpmDeckView({
       deckKey: `vig_${pair.id}`,
@@ -4670,7 +4673,7 @@
     const isLastMfdpm = step.indexInPhase === step.totalInPhase;
     const nextLabel = isLastMfdpm
       ? getNextStepLabel(steps[currentStepIndex + 1])
-      : "Lanjut ke Pasangan Berikutnya &rarr;";
+      : "Pasangan Berikutnya &rarr;";
 
     const cards = [];
     dims.forEach((dim, idx) => {
