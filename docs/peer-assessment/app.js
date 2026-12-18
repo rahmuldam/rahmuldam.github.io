@@ -1489,6 +1489,155 @@
     }
   }
 
+  let customSelectDocBound = false;
+  function closeAllCustomSelects(exceptWrap) {
+    document.querySelectorAll(".custom-select.is-open").forEach((wrap) => {
+      if (wrap === exceptWrap) return;
+      wrap.classList.remove("is-open");
+      const trig = wrap.querySelector(".custom-select-trigger");
+      const menu = wrap.querySelector(".custom-select-menu");
+      if (trig) trig.setAttribute("aria-expanded", "false");
+      if (menu) menu.classList.add("hidden");
+    });
+  }
+
+  function enhanceCustomSelect(selectEl) {
+    if (!selectEl || selectEl.dataset.enhanced === "1") return;
+    selectEl.dataset.enhanced = "1";
+    selectEl.classList.add("sr-only-select");
+    selectEl.tabIndex = -1;
+
+    const wrap = document.createElement("div");
+    wrap.className = "custom-select";
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "custom-select-trigger";
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    if (selectEl.disabled) trigger.disabled = true;
+
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "custom-select-label";
+    const selectedOpt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0];
+    labelSpan.textContent = selectedOpt ? selectedOpt.textContent : "";
+
+    const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    chevron.setAttribute("viewBox", "0 0 16 16");
+    chevron.setAttribute("width", "14");
+    chevron.setAttribute("height", "14");
+    chevron.setAttribute("fill", "none");
+    chevron.setAttribute("stroke", "currentColor");
+    chevron.setAttribute("stroke-width", "1.8");
+    chevron.setAttribute("stroke-linecap", "round");
+    chevron.setAttribute("stroke-linejoin", "round");
+    chevron.setAttribute("aria-hidden", "true");
+    chevron.classList.add("custom-select-chevron");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M4 6l4 4 4-4");
+    chevron.appendChild(path);
+
+    trigger.appendChild(labelSpan);
+    trigger.appendChild(chevron);
+
+    const menu = document.createElement("div");
+    menu.className = "custom-select-menu hidden";
+    menu.setAttribute("role", "listbox");
+
+    Array.from(selectEl.options).forEach((opt) => {
+      const optBtn = document.createElement("button");
+      optBtn.type = "button";
+      optBtn.className = "custom-select-option";
+      optBtn.setAttribute("role", "option");
+      optBtn.dataset.value = opt.value;
+      optBtn.textContent = opt.textContent;
+      const isSel = opt.value === selectEl.value;
+      optBtn.setAttribute("aria-selected", isSel ? "true" : "false");
+      if (opt.disabled) optBtn.disabled = true;
+      optBtn.addEventListener("click", () => {
+        if (opt.disabled) return;
+        const prev = selectEl.value;
+        selectEl.value = opt.value;
+        labelSpan.textContent = opt.textContent;
+        menu.querySelectorAll(".custom-select-option").forEach((b) => {
+          b.setAttribute("aria-selected", b === optBtn ? "true" : "false");
+        });
+        closeAllCustomSelects();
+        trigger.focus();
+        if (prev !== opt.value) {
+          selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+      menu.appendChild(optBtn);
+    });
+
+    const toggleMenu = (open) => {
+      if (selectEl.disabled) return;
+      const willOpen = typeof open === "boolean" ? open : !wrap.classList.contains("is-open");
+      if (willOpen) {
+        closeAllCustomSelects(wrap);
+        wrap.classList.add("is-open");
+        menu.classList.remove("hidden");
+        trigger.setAttribute("aria-expanded", "true");
+      } else {
+        wrap.classList.remove("is-open");
+        menu.classList.add("hidden");
+        trigger.setAttribute("aria-expanded", "false");
+      }
+    };
+
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleMenu();
+    });
+
+    trigger.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!wrap.classList.contains("is-open")) toggleMenu(true);
+        const opts = Array.from(menu.querySelectorAll(".custom-select-option:not(:disabled)"));
+        if (!opts.length) return;
+        const curIdx = opts.findIndex((b) => b.getAttribute("aria-selected") === "true");
+        const nextIdx = e.key === "ArrowDown"
+          ? (curIdx + 1) % opts.length
+          : (curIdx - 1 + opts.length) % opts.length;
+        opts[nextIdx].focus();
+      } else if (e.key === "Escape") {
+        toggleMenu(false);
+      }
+    });
+
+    menu.addEventListener("keydown", (e) => {
+      const opts = Array.from(menu.querySelectorAll(".custom-select-option:not(:disabled)"));
+      const idx = opts.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" && opts.length) {
+        e.preventDefault();
+        opts[(idx + 1) % opts.length].focus();
+      } else if (e.key === "ArrowUp" && opts.length) {
+        e.preventDefault();
+        opts[(idx - 1 + opts.length) % opts.length].focus();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        toggleMenu(false);
+        trigger.focus();
+      }
+    });
+
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+    selectEl.parentNode.insertBefore(wrap, selectEl.nextSibling);
+
+    if (!customSelectDocBound) {
+      customSelectDocBound = true;
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".custom-select")) closeAllCustomSelects();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeAllCustomSelects();
+      });
+    }
+  }
+
   // --- STEP 1: IDENTITY, GOOGLE SIGN-IN, & CLASS ACCESS ---
   function renderIdentityStep() {
     const course = getSelectedCourse();
@@ -1516,14 +1665,16 @@
 
     let bodyHtml = `
       <section class="card hero-card identity-arena">
-        <div class="identity-glow ig-1" aria-hidden="true"></div>
-        <div class="identity-glow ig-2" aria-hidden="true"></div>
-        <div class="identity-glow ig-3" aria-hidden="true"></div>
-        <div class="identity-glow ig-4" aria-hidden="true"></div>
-        <div class="identity-glow ig-5" aria-hidden="true"></div>
-        <div class="identity-glow ig-6" aria-hidden="true"></div>
-        <div class="identity-glow ig-7" aria-hidden="true"></div>
-        <div class="identity-glow ig-8" aria-hidden="true"></div>
+        <div class="identity-glow-layer" aria-hidden="true">
+          <div class="identity-glow ig-1"></div>
+          <div class="identity-glow ig-2"></div>
+          <div class="identity-glow ig-3"></div>
+          <div class="identity-glow ig-4"></div>
+          <div class="identity-glow ig-5"></div>
+          <div class="identity-glow ig-6"></div>
+          <div class="identity-glow ig-7"></div>
+          <div class="identity-glow ig-8"></div>
+        </div>
         <h2>Pilih Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
           ${
@@ -1802,6 +1953,9 @@
         }
       });
     }
+
+    enhanceCustomSelect(selectClass);
+    if (selectSection) enhanceCustomSelect(selectSection);
 
     // Live Google Sign-In events
     if (cls && cls.active && liveAuth) {
