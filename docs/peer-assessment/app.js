@@ -1515,7 +1515,12 @@
       : "";
 
     let bodyHtml = `
-      <section class="card hero-card">
+      <section class="card hero-card identity-arena">
+        <div class="identity-glow ig-1" aria-hidden="true"></div>
+        <div class="identity-glow ig-2" aria-hidden="true"></div>
+        <div class="identity-glow ig-3" aria-hidden="true"></div>
+        <div class="identity-glow ig-4" aria-hidden="true"></div>
+        <div class="identity-glow ig-5" aria-hidden="true"></div>
         <h2>Pilih Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
           ${
@@ -2080,7 +2085,7 @@
           <div class="intro-callout intro-callout-accent">
             <h3 class="intro-heading">${svgIcon("users")}<span>Mengapa ada ${vignettes.length} profil kasus fiktif?</span></h3>
             <p>
-              Bagian ini berfungsi sebagai acuan bersama antar mahasiswa antar kelompok, sekaligus untuk membiasakan penilai dengan cara pengisian setiap metode sebelum menilai rekan sekelompoknya di mata kuliah ini. Tidak ada jawaban &ldquo;hafalan&rdquo;&mdash;nilailah ketiga tokoh tersebut secara wajar berdasarkan cerita perilaku mereka.
+              Bagian ini berfungsi sebagai acuan bersama antar mahasiswa antar kelompok, sekaligus untuk membiasakan penilai dengan cara penilaian setiap metode sebelum menilai rekan sekelompoknya. Tidak ada jawaban &ldquo;hafalan&rdquo;&mdash;nilailah ketiga tokoh tersebut berdasarkan pendapat Anda pada perilaku mereka.
             </p>
           </div>
         </div>
@@ -2931,11 +2936,11 @@
     const html = `
       ${
         vignetteContext
-          ? `<div class="vignette-context-card">${vignetteContext}</div>`
+          ? `<div class="vignette-context-card vignette-attached-top">${vignetteContext}</div>`
           : ""
       }
 
-      <div class="vignette-sticky ${storyCollapsed ? "" : "story-open"}" id="vignette-sticky" style="border-left-color: ${escapeHtml(getVignetteColor(v.id, cls))}; --member-color: ${escapeHtml(getVignetteColor(v.id, cls))};">
+      <div class="vignette-sticky ${storyCollapsed ? "" : "story-open"} ${vignetteContext ? "vignette-attached-bottom" : ""}" id="vignette-sticky" style="border-left-color: ${escapeHtml(getVignetteColor(v.id, cls))}; --member-color: ${escapeHtml(getVignetteColor(v.id, cls))};">
         <div class="vignette-sticky-header">
           <div class="target-banner-inner">
             <div class="target-avatar target-avatar-member" aria-hidden="true">${escapeHtml(getInitials(v.name))}</div>
@@ -2954,14 +2959,14 @@
       </div>
 
       <p class="instruction-strip">
-        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap proses (<code>${escapeHtml(itemRange)}</code>) menggunakan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>; deskripsi tiap opsi adalah contoh perilaku) dan penilaian secara umum (<code>0&ndash;5</code> bintang).
+        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap proses (<code>${escapeHtml(itemRange)}</code>) menggunakan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>). Deskripsi tiap opsi adalah contoh perilaku.
       </p>
 
       ${renderRubricItemsHtml(v.id, { withNotes: false })}
 
       ${renderOverallScoreHtml(
         v.id,
-        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(v.name)}</strong> pada keempat aspek berikut:`,
+        `Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, secara keseluruhan berikanlah penilaian bintang (0–5) untuk <strong>${escapeHtml(v.name)}</strong> pada keempat aspek berikut:`,
         v.name
       )}
 
@@ -3672,12 +3677,18 @@
           })
           .join("");
         stageHtml = `
-          <div class="deck-done-card">
-            <div class="deck-done-head">
-              <strong>&#10003; Seluruh ${visibleCards.length} perbandingan pada pasangan ini telah terisi.</strong>
-              <button type="button" class="btn btn-secondary btn-small" id="btn-deck-undo">&#8634; Ubah Kartu Terakhir</button>
+          <div class="deck-arena deck-arena-done">
+            <div class="arena-glow arena-glow-tl" aria-hidden="true"></div>
+            <div class="arena-glow arena-glow-bl" aria-hidden="true"></div>
+            <div class="arena-glow arena-glow-tr" aria-hidden="true"></div>
+            <div class="arena-glow arena-glow-br" aria-hidden="true"></div>
+            <div class="deck-done-card">
+              <div class="deck-done-head">
+                <strong>&#10003; Seluruh ${visibleCards.length} perbandingan pada pasangan ini telah terisi.</strong>
+                <button type="button" class="btn btn-secondary btn-small" id="btn-deck-undo">&#8634; Ubah Kartu Terakhir</button>
+              </div>
+              <div class="deck-done-list">${summaryRows}</div>
             </div>
-            <div class="deck-done-list">${summaryRows}</div>
           </div>
         `;
       } else {
@@ -3946,8 +3957,8 @@
       const reach = (activeCardEl.offsetWidth || 320) * 1.32;
       const endX = dir * reach;
       const baseY = dragInfo ? dragInfo.ry : 0;
-      const endY = baseY + (isTop ? -60 : 44);
-      const endRot = dir * (isTop ? 12 : 7);
+      const endY = baseY + (isTop ? -95 : 125);
+      const endRot = dir * (isTop ? 12 : 9);
       const flightMs = dragInfo ? 540 : 600;
       activeCardEl.style.transition = `transform ${flightMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity 340ms ease ${dragInfo ? 180 : 220}ms`;
       requestAnimationFrame(() => {
@@ -4487,8 +4498,8 @@
         cards.push({
           id: "ac2",
           code: ac2Code,
-          title: "Ketelitian Pengisian — Pilih 1 – 2",
-          plainTitle: "Ketelitian Pengisian — Pilih 1 – 2",
+          title: "Cek perhatian Anda — Pilih 1 – 2",
+          plainTitle: "Cek perhatian Anda — Pilih 1 – 2",
           isAc2: true,
           getVal: () => getAcChoice("ac2"),
           setVal: (v) => setAcChoice("ac2", v)

@@ -180,7 +180,7 @@ code,
 
 .site-header h1 {
   margin: 0;
-  font-size: 1.42rem;
+  font-size: 1.78rem;
   font-weight: 800;
   letter-spacing: -0.025em;
   color: var(--accent);
@@ -600,6 +600,18 @@ textarea {
 
 .vignette-context-card strong {
   color: var(--text);
+}
+
+.vignette-context-card.vignette-attached-top {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: none;
+}
+
+.vignette-sticky.vignette-attached-bottom {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 /* Sticky Vignette Banner */
@@ -1284,6 +1296,15 @@ textarea {
   z-index: 1;
 }
 
+.mfdpm-card .item-header {
+  justify-content: center;
+  text-align: center;
+}
+
+.mfdpm-card .item-title {
+  text-align: center;
+}
+
 .mfdpm-card.item-invalid {
   border-color: var(--danger);
   box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.15);
@@ -1346,10 +1367,17 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn:active {
 }
 
 .mfdpm-btn.selected {
+  background: color-mix(in srgb, var(--btn-side-color) 20%, var(--surface));
+  border-color: var(--btn-side-color);
+  color: var(--text);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected {
   background: var(--btn-side-color);
   border-color: var(--btn-side-color);
   color: #ffffff;
-  transform: translateY(1px);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25), inset 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
@@ -1397,6 +1425,10 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn:active {
 }
 
 .mfdpm-btn.selected .mfdpm-sub {
+  color: var(--text-secondary);
+}
+
+html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
   color: rgba(255, 255, 255, 0.94);
 }
 
@@ -3186,11 +3218,89 @@ html[data-rahmuldam-theme="dark"] .deck-arena[data-active-quad] .mfdpm-btn:activ
 }
 
 .deck-arena[data-active-quad] .mfdpm-btn.selected {
+  background: color-mix(in srgb, var(--btn-color) 20%, var(--surface));
+  border-color: var(--btn-color);
+  color: var(--text);
+  transform: translateY(2px) scale(0.985);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+html[data-rahmuldam-theme="dark"] .deck-arena[data-active-quad] .mfdpm-btn.selected {
   background: var(--btn-color);
   border-color: var(--btn-color);
   color: #ffffff;
-  transform: translateY(2px) scale(0.985);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25), inset 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* Done summary inside recessed arena */
+.deck-arena-done {
+  padding: 1.2rem 1.25rem;
+  display: block;
+}
+
+.deck-arena-done .deck-done-card {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* Identity Page Recessed Multi-Color Arena */
+.identity-arena {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface-muted) 88%, #000000 3%);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 3px 14px rgba(15, 23, 42, 0.09), inset 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+html[data-rahmuldam-theme="dark"] .identity-arena {
+  background: #0d1015;
+  box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.6), inset 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.identity-arena > *:not(.identity-glow) {
+  position: relative;
+  z-index: 2;
+}
+
+.identity-glow {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.22;
+}
+
+html[data-rahmuldam-theme="dark"] .identity-glow {
+  mix-blend-mode: screen;
+  opacity: 0.28;
+}
+
+.identity-glow.ig-1 {
+  top: 0; left: 0; width: 42%; height: 42%;
+  background: radial-gradient(ellipse at 0% 10%, rgba(69, 130, 236, 0.55) 0%, transparent 65%);
+}
+
+.identity-glow.ig-2 {
+  top: 0; right: 0; width: 42%; height: 42%;
+  background: radial-gradient(ellipse at 100% 10%, rgba(20, 138, 138, 0.55) 0%, transparent 65%);
+}
+
+.identity-glow.ig-3 {
+  bottom: 0; left: 0; width: 42%; height: 42%;
+  background: radial-gradient(ellipse at 0% 90%, rgba(118, 82, 181, 0.55) 0%, transparent 65%);
+}
+
+.identity-glow.ig-4 {
+  bottom: 0; right: 0; width: 42%; height: 42%;
+  background: radial-gradient(ellipse at 100% 90%, rgba(198, 103, 34, 0.55) 0%, transparent 65%);
+}
+
+.identity-glow.ig-5 {
+  top: 0; left: 30%; width: 40%; height: 35%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(225, 29, 72, 0.45) 0%, transparent 65%);
 }
 
 .deck-controls.deck-controls-outer {
@@ -3383,7 +3493,7 @@ html[data-rahmuldam-theme="dark"] .deck-arena[data-active-quad] .mfdpm-btn:activ
 /* Responsive */
 @media (max-width: 600px) {
   .site-header h1 {
-    font-size: 1.22rem;
+    font-size: 1.42rem;
   }
 
   .card,

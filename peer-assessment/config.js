@@ -687,8 +687,8 @@ window.PEER_ASSESSMENT_CONFIG = {
     },
     {
       id: "B6",
-      title: "Analisis Model Pengukuran (CFA, ESEM, Rasch model, dan/atau IRT) &amp; Interpretasi",
-      plainTitle: "Analisis Model Pengukuran (CFA, ESEM, Rasch model, dan/atau IRT) & Interpretasi",
+      title: "Analisis Statistik dan Model Pengukuran (CTT, Analisis Faktor, dan/atau Rasch model)",
+      plainTitle: "Analisis Statistik dan Model Pengukuran (CTT, Analisis Faktor, dan/atau Rasch model)",
       options: [
         {
           score: 0,
@@ -714,8 +714,8 @@ window.PEER_ASSESSMENT_CONFIG = {
     },
     {
       id: "B7",
-      title: "Presentasi Progres &amp; Revisi Dosen",
-      plainTitle: "Presentasi Progres & Revisi Dosen",
+      title: "Presentasi Progres Adaptasi &amp; Revisi Dosen",
+      plainTitle: "Presentasi Progres Adaptasi & Revisi Dosen",
       options: [
         {
           score: 0,
