@@ -937,10 +937,13 @@ textarea {
   box-shadow: var(--shadow-sm);
 }
 
-.overall-card h3 {
-  margin: 0 0 0.25rem;
-  font-size: 1.05rem;
-  color: var(--accent);
+.overall-card h3,
+.overall-card-title {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--text);
 }
 
 .overall-card .overall-prompt {
@@ -2518,10 +2521,11 @@ textarea {
 }
 
 .csa-stage-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.3rem 0.62rem;
+  justify-content: center;
+  padding: 0.3rem 0.66rem;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
@@ -2533,10 +2537,29 @@ textarea {
   transition: all 0.15s ease;
 }
 
+.csa-pill-code {
+  transition: opacity 0.15s ease;
+}
+
+.csa-pill-check {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--accent);
+  pointer-events: none;
+}
+
 .csa-stage-pill.done {
-  background: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.csa-stage-pill.done .csa-pill-code {
+  opacity: 0.22;
 }
 
 .csa-stage-pill.active {
@@ -2544,6 +2567,14 @@ textarea {
   border-color: var(--accent);
   color: #ffffff;
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.csa-stage-pill.active .csa-pill-code {
+  opacity: 1;
+}
+
+.csa-stage-pill.active .csa-pill-check {
+  display: none;
 }
 
 .csa-member-controls {
@@ -2567,7 +2598,13 @@ textarea {
 .csa-slider::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 999px;
-  background: var(--border-strong);
+  background: linear-gradient(
+    to right,
+    var(--member-color, var(--accent)) 0%,
+    var(--member-color, var(--accent)) var(--slider-pct, 0%),
+    var(--border-strong) var(--slider-pct, 0%),
+    var(--border-strong) 100%
+  );
 }
 
 .csa-slider::-webkit-slider-thumb {
@@ -2585,7 +2622,13 @@ textarea {
 .csa-slider::-moz-range-track {
   height: 6px;
   border-radius: 999px;
-  background: var(--border-strong);
+  background: linear-gradient(
+    to right,
+    var(--member-color, var(--accent)) 0%,
+    var(--member-color, var(--accent)) var(--slider-pct, 0%),
+    var(--border-strong) var(--slider-pct, 0%),
+    var(--border-strong) 100%
+  );
 }
 
 .csa-slider::-moz-range-thumb {

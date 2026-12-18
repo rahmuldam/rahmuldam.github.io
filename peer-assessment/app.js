@@ -2367,7 +2367,7 @@
           </div>
           <div>
             <div class="bars-ring-title" id="bars-ring-title">${
-              allDone ? "Seluruh proses telah dinilai" : "Progres Penilaian Proses"
+              allDone ? "Seluruh proses telah dinilai" : "Rubrik Penilaian Proses"
             }</div>
             <div class="bars-ring-sub" id="bars-ring-sub">${realDone} dari ${realTotal} proses selesai</div>
           </div>
@@ -2470,9 +2470,10 @@
   }
 
   // --- SHARED GENERAL 4-ASPECT STAR RATING (0-5) ---
-  function renderOverallScoreHtml(targetId, promptText) {
+  function renderOverallScoreHtml(targetId, promptText, targetDisplayName) {
     const aspects = CFG.GENERAL_ASPECTS || [];
     const starLabels = CFG.STAR_LABELS || {};
+    const subjectName = targetDisplayName || "anggota ini";
 
     const itemsHtml = aspects
       .map((asp) => {
@@ -2499,10 +2500,12 @@
             ? `${current}/5 — ${starLabels[current] || ""}`
             : "Belum dipilih";
 
+        const descText = String(asp.desc || "").replace(/\bindividu\b/gi, subjectName);
+
         return `
           <div class="star-aspect-item" id="aspect-card-${escapeHtml(asp.id)}">
             <div class="star-aspect-title">${escapeHtml(asp.label)}</div>
-            <p class="star-aspect-desc">${escapeHtml(asp.desc)}</p>
+            <p class="star-aspect-desc">${escapeHtml(descText)}</p>
             <div class="star-row" role="group" aria-label="Penilaian ${escapeHtml(asp.label)} 0 sampai 5 bintang">
               <button
                 type="button"
@@ -2530,7 +2533,7 @@
 
     return `
       <section class="overall-card" id="card-overall">
-        <h3>Penilaian Secara Umum (0–5 Bintang)</h3>
+        <h3 class="overall-card-title">Penilaian Secara Umum</h3>
         <p class="overall-prompt">${promptText}</p>
         <div class="star-aspect-list">
           ${itemsHtml}
@@ -2603,7 +2606,7 @@
       const subEl = document.getElementById("bars-ring-sub");
       if (fill) fill.style.strokeDashoffset = dashOffset.toFixed(2);
       if (box) box.classList.toggle("is-complete", allDone);
-      if (titleEl) titleEl.textContent = allDone ? "Seluruh proses telah dinilai" : "Progres Penilaian Proses";
+      if (titleEl) titleEl.textContent = allDone ? "Seluruh proses telah dinilai" : "Rubrik Penilaian Proses";
       if (subEl) subEl.textContent = `${realDone} dari ${realTotal} proses selesai`;
       updatePageProgressPill(targetId, options);
     };
@@ -2958,7 +2961,8 @@
 
       ${renderOverallScoreHtml(
         v.id,
-        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(v.name)}</strong> pada keempat aspek berikut:`
+        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(v.name)}</strong> pada keempat aspek berikut:`,
+        v.name
       )}
 
       <div id="step-alert" class="alert alert-danger hidden"></div>
@@ -3135,7 +3139,7 @@
       .map((st, i) => {
         const ev = evaluateStage(st.id);
         const clsName = i === safeIdx && !isListMode ? "active" : ev.ok ? "done" : "";
-        return `<button type="button" class="csa-stage-pill ${clsName}" data-csa-nav="${i}">${escapeHtml(st.id)}${ev.ok ? " &#10003;" : ""}</button>`;
+        return `<button type="button" class="csa-stage-pill ${clsName}" data-csa-nav="${i}"><span class="csa-pill-code">${escapeHtml(st.id)}</span>${ev.ok ? '<span class="csa-pill-check" aria-hidden="true">&#10003;</span>' : ""}</button>`;
       })
       .join("");
 
@@ -3149,7 +3153,7 @@
             const val = getVal(st.id, t.id);
             const numVal = val !== null ? val : 0;
             const dotColor = t.color || CSA_PALETTE[tIdx % CSA_PALETTE.length];
-            const showPour = ev.remaining > 0;
+            const sliderPct = totalPts > 0 ? Math.max(0, Math.min(100, (numVal / totalPts) * 100)) : 0;
             return `
               <div class="csa-member-row" style="--member-color:${dotColor};">
                 <div class="csa-member-name">
@@ -3164,6 +3168,7 @@
                     max="${totalPts}"
                     step="1"
                     class="csa-slider"
+                    style="--slider-pct:${sliderPct.toFixed(1)}%;"
                     data-csa-slider="1"
                     data-csa-stage="${escapeHtml(st.id)}"
                     data-csa-target="${escapeHtml(t.id)}"
@@ -3261,7 +3266,6 @@
       <div class="csa-toolbar">
         <div class="csa-stage-nav" aria-label="Pilih ${escapeHtml(unitLabel.toLowerCase())} distribusi poin">${navPillsHtml}</div>
         <div class="csa-toolbar-right">
-          ${isFocusedMulti ? `<span class="deck-counter">${escapeHtml(unitLabel)} ${safeIdx + 1}/${stages.length}</span>` : ""}
           <div class="arc-segmented" role="group" aria-label="Mode tampilan distribusi poin">
             <span class="arc-seg-indicator" aria-hidden="true"></span>
             <button type="button" class="arc-seg-btn" data-csa-mode="focus" aria-pressed="${!isListMode ? "true" : "false"}">Fokus</button>
@@ -3306,7 +3310,7 @@
         if (navBtn) {
           const isActive = navIdx === safeIdx && !isListMode;
           navBtn.className = `csa-stage-pill ${isActive ? "active" : ev.ok ? "done" : ""}`;
-          navBtn.innerHTML = `${escapeHtml(stageId)}${ev.ok ? " &#10003;" : ""}`;
+          navBtn.innerHTML = `<span class="csa-pill-code">${escapeHtml(stageId)}</span>${ev.ok ? '<span class="csa-pill-check" aria-hidden="true">&#10003;</span>' : ""}`;
         }
       }
       let usedPct = 0;
@@ -3330,7 +3334,12 @@
       const sld = appRoot.querySelector(
         `input[data-csa-slider][data-csa-stage="${CSS.escape(stageId)}"][data-csa-target="${CSS.escape(targetId)}"]`
       );
-      if (sld) sld.value = String(nextVal === null ? 0 : nextVal);
+      if (sld) {
+        const eff = nextVal === null ? 0 : nextVal;
+        sld.value = String(eff);
+        const pct = totalPts > 0 ? Math.max(0, Math.min(100, (eff / totalPts) * 100)) : 0;
+        sld.style.setProperty("--slider-pct", `${pct.toFixed(1)}%`);
+      }
       refreshStageDom(stageId);
     };
 
@@ -3379,6 +3388,7 @@
       const keepY = window.scrollY;
       render();
       window.scrollTo(0, keepY);
+      requestAnimationFrame(() => window.scrollTo(0, keepY));
     };
 
     appRoot.querySelectorAll("[data-csa-nav]").forEach((btn) => {
@@ -4287,7 +4297,8 @@
 
       ${renderOverallScoreHtml(
         peerName,
-        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(peerName)}</strong> pada keempat aspek berikut:`
+        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(peerName)}</strong> pada keempat aspek berikut:`,
+        peerName
       )}
 
       <section class="diagnostic-card" id="card-diag-tesis">
@@ -4397,7 +4408,8 @@
 
       ${renderOverallScoreHtml(
         step.targetId,
-        "Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>Anda sendiri</strong> pada keempat aspek berikut:"
+        "Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>Anda sendiri</strong> pada keempat aspek berikut:",
+        "Anda"
       )}
 
       <div id="step-alert" class="alert alert-danger hidden"></div>
