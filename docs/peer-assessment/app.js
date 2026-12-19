@@ -1713,8 +1713,8 @@
           ${
             !cls || liveAuth
               ? hasSections
-                ? "Pilih mata kuliah dan kelas, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
-                : "Pilih mata kuliah, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses dari dosen untuk membuka formulir penilaian."
+                ? "Silakan pilih mata kuliah dan kelas, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses yang telah dibagikan untuk membuka formulir penilaian."
+                : "Silakan pilih mata kuliah, masuk menggunakan akun Google institusi Anda, lalu masukkan kode akses yang telah dibagikan untuk membuka formulir penilaian."
               : "Mode Pratinjau Lokal: Pilih mata kuliah, masukkan kode akses dari dosen, lalu pilih kelompok dan nama contoh untuk melihat pratinjau alur formulir."
           }
         </p>
@@ -2232,7 +2232,7 @@
         <div class="intro-section">
           <h3 class="intro-heading">${svgIcon("info")}<span>Apa itu <em>Peer Assessment</em></span></h3>
           <p>
-            <em>Peer assessment</em> adalah penilaian sejawat untuk memotret secara adil dan objektif kontribusi substantif setiap anggota kelompok sepanjang ${escapeHtml(projectLabel)} selama satu semester. Penilaian ini membantu dosen memahami pembagian kerja di dalam tim yang tidak selalu tampak dari dokumen hasil akhir semata.
+            <em>Peer assessment</em> adalah penilaian sejawat terhadap kontribusi setiap anggota kelompoknya selama ${escapeHtml(projectLabel)} berlangsung. Melalui penilaian ini, dosen dapat menilai secara lebih adil dan objektif tentang bagaimana kontribusi nyata, dinamika, dan pembagian kerja di dalam kelompok Anda&mdash;hal-hal yang tidak selalu tampak dari laporan atau hasil akhir semata.
           </p>
         </div>
 
@@ -2244,7 +2244,7 @@
             </div>
           </div>
           <p class="intro-format-note">
-            Penilaian setiap anggota kelompok pada proses-proses di atas akan dilakukan dengan <strong>4 format</strong>, yaitu <strong>Rubrik Perilaku (0–3)</strong>, <strong>Penilaian Umum (0–5 Bintang)</strong>, <strong>Distribusi Poin Kelompok</strong>, dan <strong>Perbandingan Berpasangan (3 Poin)</strong>. <em>Panduan pengisian tiap metode akan tampil pada halaman pengisiannya.</em>
+            Penilaian Anda untuk setiap anggota kelompok pada proses-proses di atas akan dilakukan dengan <strong>4 format</strong>, yaitu <strong>Rubrik Perilaku (0–3)</strong>, <strong>Penilaian Umum (0–5 Bintang)</strong>, <strong>Distribusi Poin Kelompok</strong>, dan <strong>Perbandingan Berpasangan (3 Poin)</strong>. <em>Penjelasan format maupun petunjuk penilaiannya akan ditampilkan pada masing-masing halaman.</em>
           </p>
         </div>
 
@@ -2275,16 +2275,26 @@
           <div class="intro-callout intro-callout-accent">
             <h3 class="intro-heading">${svgIcon("users")}<span>Mengapa ada ${vignettes.length} profil kasus fiktif?</span></h3>
             <p>
-              Bagian ini berfungsi sebagai acuan bersama antar mahasiswa antar kelompok, sekaligus untuk membiasakan penilai dengan cara penilaian setiap metode sebelum menilai rekan sekelompoknya. Tidak ada jawaban &ldquo;hafalan&rdquo;&mdash;nilailah ketiga tokoh tersebut berdasarkan pendapat Anda pada perilaku mereka.
+              Tahapan ini berfungsi sebagai acuan bersama antar mahasiswa antar kelompok, sekaligus agar Anda sebagai penilai terbiasa dengan cara penilaian setiap format, sebelum menilai rekan sekelompok. Tidak ada jawaban &ldquo;benar/salah&rdquo; maupun jawaban &ldquo;hafalan&rdquo;. Cerita maupun tokoh yang akan Anda baca sepenuhnya fiktif. Nilailah ketiga tokoh tersebut berdasarkan pendapat Anda pada perilaku mereka maupun dinamika kelompok yang diceritakan.
             </p>
           </div>
+        </div>
+
+        <div class="intro-section">
+          <h3 class="intro-heading">${svgIcon("info")}<span>Kenali Fitur Pengisian</span></h3>
+          <ul class="intro-feature-list">
+            <li><strong>Warna aksen &amp; mode terang/gelap (kanan atas):</strong> klik lingkaran warna atau ikon &#9728;/&#9790; untuk menyesuaikan tampilan agar nyaman di mata Anda.</li>
+            <li><strong>Bilah langkah (angka di bagian atas):</strong> menunjukkan posisi Anda; Anda dapat mengklik bagian yang sudah dilewati untuk meninjau ulang.</li>
+            <li><strong>Mode tampilan &amp; <em>Urungkan</em>:</strong> di <em>Distribusi Poin</em> tersedia mode <strong>Fokus</strong> (per proses) atau <strong>Semua Proses</strong>; di <em>Perbandingan Berpasangan</em> tersedia <strong>Mode Kartu</strong> (dilengkapi tombol <strong>Urungkan</strong> untuk membatalkan pilihan terakhir) maupun mode <strong>Lihat Semua</strong>.</li>
+            <li><strong>Simpan otomatis &amp; <em>Mulai Ulang</em> (bagian bawah):</strong> progres pengisian tersimpan otomatis di browser ini. Gunakan tombol <strong>Mulai Ulang</strong> hanya jika Anda ingin menghapus draf dan mengulang dari awal.</li>
+          </ul>
         </div>
 
         <div class="intro-section">
           <div class="intro-callout intro-callout-success">
             <h3 class="intro-heading">${svgIcon("shield")}<span>Kerahasiaan Terjamin</span></h3>
             <p>
-              Seluruh skor dan catatan hanya diakses oleh dosen pengampu dan tidak dibagikan secara individual kepada rekan sekelompok Anda. Mohon isi secara jujur dan asertif.
+              Seluruh skor dan catatan Anda bersifat rahasia&mdash;hanya diakses oleh dosen pengampu dan tidak akan dibagikan secara individual kepada rekan sekelompok Anda. Silakan menilai secara jujur, objektif, dan asertif.
             </p>
           </div>
         </div>
@@ -3149,7 +3159,7 @@
       </div>
 
       <p class="instruction-strip">
-        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor yang paling sesuai untuk setiap proses (<code>${escapeHtml(itemRange)}</code>) menggunakan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>). Deskripsi tiap opsi adalah contoh perilaku.
+        Berdasarkan cerita <strong>${escapeHtml(v.name)}</strong> di atas, pilih skor <strong><code>0</code>&ndash;<code>3</code></strong> yang paling sesuai pada setiap proses (<code>${escapeHtml(itemRange)}</code>), lalu berikan penilaian umum (<code>0&ndash;5</code> bintang). Deskripsi pada tiap opsi skor merupakan contoh perilaku.
       </p>
 
       ${renderRubricItemsHtml(v.id, { withNotes: false })}
@@ -3720,7 +3730,7 @@
         </div>
       `,
       refHtml: renderVignetteRefCardHtml(cls),
-      infoHtml: `Geser <em>slider</em>, ketik angka, atau klik <strong>&minus; / +</strong> untuk membagikan total <strong>${totalPts} poin</strong> di antara ketiga tokoh kasus (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata).`,
+      infoHtml: `Format ini melihat porsi kontribusi relatif ketiga tokoh kasus pada setiap ${unitLabel.toLowerCase()}. Bagikan <strong>${totalPts} poin</strong> untuk ${vignettes.map((v) => escapeHtml(v.name)).join(", ")}&mdash;berikan lebih besar pada yang lebih banyak berperan di ${unitLabel.toLowerCase()} tersebut (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata). Geser <em>slider</em>, ketik angka, atau tekan <strong>&minus; / +</strong>.`,
       errorAlertText: `Mohon pastikan setiap ${unitLabel.toLowerCase()} berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
       unitLabel,
       onBindExtra: bindVignetteRefToggle
@@ -4390,7 +4400,7 @@
         </div>
       `,
       refHtml: renderVignetteRefCardHtml(cls, [pair.leftId, pair.rightId], false),
-      infoHtml: `Bagikan <strong>3 poin</strong> antara kedua tokoh kasus (tanpa nilai seri, tanpa menilai diri sendiri). Tarik kartu ke sudut atau klik tombol skor untuk lanjut ke kartu berikutnya.`,
+      infoHtml: `Pada format ini, Anda membandingkan kontribusi <strong>${escapeHtml(pair.leftName)}</strong> dan <strong>${escapeHtml(pair.rightName)}</strong> secara langsung di tiap ${dims.every((d) => /^B\d+/i.test(d.id)) ? "proses" : "klaster"}. Perhatikan posisi individu pada halaman ini. Bagikan <strong>3 poin</strong> tanpa nilai seri: pilih <strong>3&ndash;0 / 0&ndash;3</strong> jika salah satu jauh lebih besar kontribusinya, atau <strong>2&ndash;1 / 1&ndash;2</strong> jika keduanya sama-sama berperan namun ada yang sedikit lebih unggul. Tarik kartu ke sudut yang sesuai atau klik tombol skor di bawah (tersedia juga mode <strong>Lihat Semua</strong>).`,
       nextLabel,
       onBindExtra: bindVignetteRefToggle
     });
@@ -4429,7 +4439,7 @@
         <div class="course-badge">Tahap 1 Selesai &#10003;</div>
         <h2>Lanjut ke Penilaian Kelompok</h2>
         <p class="card-lead">
-          Mulai bagian ini, Anda menilai <strong>${peers.map(escapeHtml).join(", ")}</strong> sekaligus <strong>diri sendiri</strong> (<span class="nowrap-name">${escapeHtml(state.raterName)} <span class="self-badge">Anda</span></span>) pada seluruh format penilaian.
+          Terima kasih telah menyelesaikan Tahap 1. Sekarang Anda masuk ke <strong>Tahap 2</strong> untuk menilai kontribusi nyata anggota kelompok Anda&mdash;<strong>${peers.map(escapeHtml).join(", ")}</strong>, sekaligus <strong>diri sendiri</strong> (<span class="nowrap-name">${escapeHtml(state.raterName)} <span class="self-badge">Anda</span></span>)&mdash;secara jujur berdasarkan pengalaman kerja sama selama satu semester.
         </p>
 
         <div class="transition-order-block">
@@ -4505,14 +4515,14 @@
       </div>
 
       <p class="instruction-strip">
-        Nilailah kontribusi substantif <strong>${escapeHtml(peerName)}</strong> pada setiap proses menggunakan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>; deskripsi tiap opsi adalah contoh perilaku), isi catatan khusus tiap butir (klik <strong>(-)</strong> jika tidak ada), lalu berikan penilaian umum (<code>0&ndash;5</code> bintang).
+        Nilailah kontribusi nyata <strong>${escapeHtml(peerName)}</strong> pada setiap proses dengan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong>, tuliskan catatan singkat bila ada (klik <strong>(-)</strong> jika tidak ada), lalu berikan penilaian umum (<code>0&ndash;5</code> bintang). Deskripsi tiap opsi adalah contoh perilaku.
       </p>
 
       ${renderRubricItemsHtml(peerName, { withNotes: true, includeAc1: includeAc1 })}
 
       ${renderOverallScoreHtml(
         peerName,
-        `Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>${escapeHtml(peerName)}</strong> pada keempat aspek berikut:`,
+        `Secara keseluruhan selama proyek berlangsung, berikanlah penilaian bintang (0–5) untuk <strong>${escapeHtml(peerName)}</strong> pada keempat aspek berikut:`,
         peerName
       )}
 
@@ -4616,14 +4626,14 @@
       </div>
 
       <p class="instruction-strip">
-        Nilailah kontribusi substantif Anda sendiri pada setiap proses ${escapeHtml(projectLabel)} menggunakan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong> (<em>Tidak berkontribusi</em> s.d. <em>Kontribusi melampaui porsi</em>; deskripsi tiap opsi adalah contoh perilaku) dan penilaian secara umum (<code>0&ndash;5</code> bintang).
+        Sekarang giliran Anda menilai kontribusi diri sendiri pada setiap proses ${escapeHtml(projectLabel)} dengan skala perilaku <strong><code>0</code>&ndash;<code>3</code></strong>, lalu berikan penilaian umum (<code>0&ndash;5</code> bintang). Deskripsi tiap opsi adalah contoh perilaku.
       </p>
 
       ${renderRubricItemsHtml(step.targetId, { withNotes: false })}
 
       ${renderOverallScoreHtml(
         step.targetId,
-        "Secara keseluruhan, berikan penilaian bintang (0–5) untuk <strong>Anda sendiri</strong> pada keempat aspek berikut:",
+        "Secara keseluruhan selama proyek berlangsung, berikanlah penilaian bintang (0–5) untuk <strong>Anda sendiri</strong> pada keempat aspek berikut:",
         "Anda"
       )}
 
@@ -4731,7 +4741,7 @@
         </div>
       `,
       refHtml: "",
-      infoHtml: `Bagikan <strong>3 poin</strong> antara kedua anggota (tanpa nilai seri). Tarik kartu ke sudut atau klik tombol skor untuk lanjut ke kartu berikutnya.`,
+      infoHtml: `Pada format ini, Anda membandingkan kontribusi <strong>${escapeHtml(pair.left)}</strong> dan <strong>${escapeHtml(pair.right)}</strong> secara langsung di tiap ${dims.every((d) => /^B\d+/i.test(d.id)) ? "proses" : "klaster"}. Perhatikan posisi individu pada halaman ini. Bagikan <strong>3 poin</strong> tanpa nilai seri: pilih <strong>3&ndash;0 / 0&ndash;3</strong> jika salah satu jauh lebih besar kontribusinya, atau <strong>2&ndash;1 / 1&ndash;2</strong> jika keduanya sama-sama berperan namun ada yang sedikit lebih unggul. Tarik kartu ke sudut yang sesuai atau klik tombol skor di bawah (tersedia juga mode <strong>Lihat Semua</strong>).`,
       nextLabel,
       onBindExtra: null
     });
@@ -4770,7 +4780,7 @@
         </div>
       `,
       refHtml: "",
-      infoHtml: `Geser <em>slider</em>, ketik angka, atau klik <strong>&minus; / +</strong> untuk membagikan total <strong>${totalPts} poin</strong> kepada seluruh anggota (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata).`,
+      infoHtml: `Format ini melihat porsi kontribusi relatif seluruh anggota kelompok Anda pada setiap proses. Bagikan <strong>${totalPts} poin</strong>&mdash;berikan lebih besar pada yang lebih banyak berperan di proses tersebut (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata). Geser <em>slider</em>, ketik angka, atau tekan <strong>&minus; / +</strong>.`,
       errorAlertText: `Mohon pastikan setiap proses proyek berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
       unitLabel: "Proses",
       onBindExtra: null
@@ -5468,7 +5478,7 @@
           ${
             isPreview
               ? "Anda dapat mengunduh salinan ringkasan lokal (JSON) atau mengulang uji coba pratinjau."
-              : "Anda dapat menutup halaman ini sekarang."
+              : "Apabila Anda perlu memperbaiki penilaian yang sudah dikirim, silakan hubungi dosen pengampu. Anda dapat menutup halaman ini sekarang."
           }
         </p>
 

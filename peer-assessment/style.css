@@ -2115,6 +2115,22 @@ html[data-rahmuldam-theme="dark"] .mfdpm-btn.selected .mfdpm-sub {
   line-height: 1.6;
 }
 
+.intro-feature-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  font-size: 0.89rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.intro-feature-list strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
 .intro-process-card {
   background: var(--surface-muted);
   border: 1px solid var(--border);
