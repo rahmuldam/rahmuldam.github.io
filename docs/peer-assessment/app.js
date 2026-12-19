@@ -1708,7 +1708,7 @@
           <div class="identity-glow ig-7"></div>
           <div class="identity-glow ig-8"></div>
         </div>
-        <h2>Pilih Kelas &amp; Identitas Penilai</h2>
+        <h2>Kelas &amp; Identitas Penilai</h2>
         <p class="card-lead">
           ${
             !cls || liveAuth
