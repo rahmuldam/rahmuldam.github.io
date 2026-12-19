@@ -2281,7 +2281,7 @@
         </div>
 
         <div class="intro-section">
-          <h3 class="intro-heading">${svgIcon("info")}<span>Kenali Fitur Pengisian</span></h3>
+          <h3 class="intro-heading">${svgIcon("info")}<span>Tampilan &amp; Navigasi Halaman</span></h3>
           <ul class="intro-feature-list">
             <li><strong>Warna aksen &amp; mode terang/gelap (kanan atas):</strong> klik lingkaran warna atau ikon &#9728;/&#9790; untuk menyesuaikan tampilan agar nyaman di mata Anda.</li>
             <li><strong>Bilah langkah (angka di bagian atas):</strong> menunjukkan posisi Anda; Anda dapat mengklik bagian yang sudah dilewati untuk meninjau ulang.</li>
@@ -3135,7 +3135,7 @@
     const html = `
       ${
         vignetteContext
-          ? `<div class="vignette-context-card vignette-attached-top">${vignetteContext}</div>`
+          ? `<div class="vignette-context-card vignette-attached-top"><div class="vignette-context-kicker">Latar Cerita</div>${vignetteContext}</div>`
           : ""
       }
 

@@ -622,6 +622,14 @@ textarea {
   color: var(--text);
 }
 
+.vignette-context-kicker {
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--accent);
+  margin-bottom: 0.25rem;
+}
+
 .vignette-context-card.vignette-attached-top {
   margin-bottom: 0;
   border-bottom-left-radius: 0;
