@@ -2285,7 +2285,6 @@
           <ul class="intro-feature-list">
             <li><strong>Warna aksen &amp; mode terang/gelap (kanan atas):</strong> klik lingkaran warna atau ikon &#9728;/&#9790; untuk menyesuaikan tampilan agar nyaman di mata Anda.</li>
             <li><strong>Bilah langkah (angka di bagian atas):</strong> menunjukkan posisi Anda; Anda dapat mengklik bagian yang sudah dilewati untuk meninjau ulang.</li>
-            <li><strong>Mode tampilan &amp; <em>Urungkan</em>:</strong> di <em>Distribusi Poin</em> tersedia mode <strong>Fokus</strong> (per proses) atau <strong>Semua Proses</strong>; di <em>Perbandingan Berpasangan</em> tersedia <strong>Mode Kartu</strong> (dilengkapi tombol <strong>Urungkan</strong> untuk membatalkan pilihan terakhir) maupun mode <strong>Lihat Semua</strong>.</li>
             <li><strong>Simpan otomatis &amp; <em>Mulai Ulang</em> (bagian bawah):</strong> progres pengisian tersimpan otomatis di browser ini. Gunakan tombol <strong>Mulai Ulang</strong> hanya jika Anda ingin menghapus draf dan mengulang dari awal.</li>
           </ul>
         </div>
@@ -3730,7 +3729,7 @@
         </div>
       `,
       refHtml: renderVignetteRefCardHtml(cls),
-      infoHtml: `Format ini melihat porsi kontribusi relatif ketiga tokoh kasus pada setiap ${unitLabel.toLowerCase()}. Bagikan <strong>${totalPts} poin</strong> untuk ${vignettes.map((v) => escapeHtml(v.name)).join(", ")}&mdash;berikan lebih besar pada yang lebih banyak berperan di ${unitLabel.toLowerCase()} tersebut (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata). Geser <em>slider</em>, ketik angka, atau tekan <strong>&minus; / +</strong>.`,
+      infoHtml: `Format ini melihat porsi kontribusi relatif ketiga tokoh kasus pada setiap ${unitLabel.toLowerCase()}. Bagikan <strong>${totalPts} poin</strong> untuk ${vignettes.map((v) => escapeHtml(v.name)).join(", ")}&mdash;berikan lebih besar pada yang lebih banyak berperan di ${unitLabel.toLowerCase()} tersebut (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata). Geser <em>slider</em>, ketik angka, atau tekan <strong>&minus; / +</strong> (tersedia mode <strong>Fokus</strong> per ${unitLabel.toLowerCase()} atau <strong>Semua ${unitLabel}</strong>).`,
       errorAlertText: `Mohon pastikan setiap ${unitLabel.toLowerCase()} berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
       unitLabel,
       onBindExtra: bindVignetteRefToggle
@@ -4400,7 +4399,7 @@
         </div>
       `,
       refHtml: renderVignetteRefCardHtml(cls, [pair.leftId, pair.rightId], false),
-      infoHtml: `Pada format ini, Anda membandingkan kontribusi <strong>${escapeHtml(pair.leftName)}</strong> dan <strong>${escapeHtml(pair.rightName)}</strong> secara langsung di tiap ${dims.every((d) => /^B\d+/i.test(d.id)) ? "proses" : "klaster"}. Perhatikan posisi individu pada halaman ini. Bagikan <strong>3 poin</strong> tanpa nilai seri: pilih <strong>3&ndash;0 / 0&ndash;3</strong> jika salah satu jauh lebih besar kontribusinya, atau <strong>2&ndash;1 / 1&ndash;2</strong> jika keduanya sama-sama berperan namun ada yang sedikit lebih unggul. Tarik kartu ke sudut yang sesuai atau klik tombol skor di bawah (tersedia juga mode <strong>Lihat Semua</strong>).`,
+      infoHtml: `Pada format ini, Anda membandingkan kontribusi <strong>${escapeHtml(pair.leftName)}</strong> dan <strong>${escapeHtml(pair.rightName)}</strong> secara langsung di tiap ${dims.every((d) => /^B\d+/i.test(d.id)) ? "proses" : "klaster"}. Perhatikan posisi individu pada halaman ini. Bagikan <strong>3 poin</strong> tanpa nilai seri: pilih <strong>3&ndash;0 / 0&ndash;3</strong> jika salah satu jauh lebih besar kontribusinya, atau <strong>2&ndash;1 / 1&ndash;2</strong> jika keduanya sama-sama berperan namun ada yang sedikit lebih unggul. Tarik kartu ke sudut yang sesuai atau klik tombol skor di bawah (tersedia tombol <strong>Urungkan</strong> untuk membatalkan pilihan terakhir, serta mode <strong>Lihat Semua</strong>).`,
       nextLabel,
       onBindExtra: bindVignetteRefToggle
     });
@@ -4443,7 +4442,7 @@
         </p>
 
         <div class="transition-order-block">
-          <strong>Urutan Bagian:</strong>
+          <strong>Urutan Format Penilaian:</strong>
           <ol class="arc-timeline arc-timeline-compact arc-timeline-horizontal" style="margin-top:0.65rem;">${seqTimelineHtml}</ol>
         </div>
 
@@ -4741,7 +4740,7 @@
         </div>
       `,
       refHtml: "",
-      infoHtml: `Pada format ini, Anda membandingkan kontribusi <strong>${escapeHtml(pair.left)}</strong> dan <strong>${escapeHtml(pair.right)}</strong> secara langsung di tiap ${dims.every((d) => /^B\d+/i.test(d.id)) ? "proses" : "klaster"}. Perhatikan posisi individu pada halaman ini. Bagikan <strong>3 poin</strong> tanpa nilai seri: pilih <strong>3&ndash;0 / 0&ndash;3</strong> jika salah satu jauh lebih besar kontribusinya, atau <strong>2&ndash;1 / 1&ndash;2</strong> jika keduanya sama-sama berperan namun ada yang sedikit lebih unggul. Tarik kartu ke sudut yang sesuai atau klik tombol skor di bawah (tersedia juga mode <strong>Lihat Semua</strong>).`,
+      infoHtml: `Pada format ini, Anda membandingkan kontribusi <strong>${escapeHtml(pair.left)}</strong> dan <strong>${escapeHtml(pair.right)}</strong> secara langsung di tiap ${dims.every((d) => /^B\d+/i.test(d.id)) ? "proses" : "klaster"}. Perhatikan posisi individu pada halaman ini. Bagikan <strong>3 poin</strong> tanpa nilai seri: pilih <strong>3&ndash;0 / 0&ndash;3</strong> jika salah satu jauh lebih besar kontribusinya, atau <strong>2&ndash;1 / 1&ndash;2</strong> jika keduanya sama-sama berperan namun ada yang sedikit lebih unggul. Tarik kartu ke sudut yang sesuai atau klik tombol skor di bawah (tersedia tombol <strong>Urungkan</strong> untuk membatalkan pilihan terakhir, serta mode <strong>Lihat Semua</strong>).`,
       nextLabel,
       onBindExtra: null
     });
@@ -4780,7 +4779,7 @@
         </div>
       `,
       refHtml: "",
-      infoHtml: `Format ini melihat porsi kontribusi relatif seluruh anggota kelompok Anda pada setiap proses. Bagikan <strong>${totalPts} poin</strong>&mdash;berikan lebih besar pada yang lebih banyak berperan di proses tersebut (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata). Geser <em>slider</em>, ketik angka, atau tekan <strong>&minus; / +</strong>.`,
+      infoHtml: `Format ini melihat porsi kontribusi relatif seluruh anggota kelompok Anda pada setiap proses. Bagikan <strong>${totalPts} poin</strong>&mdash;berikan lebih besar pada yang lebih banyak berperan di proses tersebut (angka <strong>0</strong> diperbolehkan, tidak boleh sama rata). Geser <em>slider</em>, ketik angka, atau tekan <strong>&minus; / +</strong> (tersedia mode <strong>Fokus</strong> per proses atau <strong>Semua Proses</strong>).`,
       errorAlertText: `Mohon pastikan setiap proses proyek berjumlah ${totalPts} poin dan tidak dibagi sama rata sebelum melanjutkan.`,
       unitLabel: "Proses",
       onBindExtra: null
